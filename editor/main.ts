@@ -15,6 +15,7 @@ import { initI18n, t } from './i18n.ts'
 import { loadSnapshot, revealRef, type Ask, type Snapshot } from './load.ts'
 import { buildRows, esc, laneEmphasis, ownerChain, refreshPlan, tickPlan, wipId, wipSelected, worktreeName } from './logic.ts'
 import { renderRefList, type SectionKey } from './ref-list.ts'
+import { readView, writeView, type SavedView, type StorageLike } from './view-state.ts'
 
 type Selection = { kind: 'commit'; sha: string } | { kind: 'wip'; path: string }
 
@@ -59,6 +60,15 @@ let diffToken = 0
 let tickInFlight = false
 let diffScroll = { graph: 0, refs: 0 }
 let paintedDiffKey = ''
+let viewReady = false
+let saveTimer = 0
+const storage: StorageLike | null = (() => {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+})()
 const detailCache = new Map<string, CommitDetail>()
 const diffCache = new Map<string, FileDiff>()
 
@@ -242,6 +252,35 @@ function paintDiff(): void {
   const next = document.getElementById('diff-body')
   if (next) next.scrollTop = scroll
   paintedDiffKey = key
+  scheduleSave()
+}
+
+function currentView(): SavedView {
+  return {
+    v: 1,
+    graph: $('graph').scrollTop,
+    refs: $('refs').scrollTop,
+    detail: $('detail').scrollTop,
+    diff: document.getElementById('diff-body')?.scrollTop ?? 0,
+    mode: state.diffMode,
+    scope: state.diffScope,
+    selection: state.selection,
+    file: state.diffPane ? { source: state.diffPane.source, path: state.diffPane.path, oldPath: state.diffPane.oldPath ?? '' } : null
+  }
+}
+
+function saveView(): void {
+  if (!viewReady || !state.ownerId || storage === null) return
+  writeView(storage, state.ownerId, currentView())
+}
+
+function scheduleSave(): void {
+  if (!viewReady) return
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(() => {
+    saveTimer = 0
+    saveView()
+  }, 200)
 }
 
 function closeDiff(): void {
@@ -253,6 +292,39 @@ function closeDiff(): void {
   renderDetailPane()
   $('graph').scrollTop = scroll.graph
   $('refs').scrollTop = scroll.refs
+  scheduleSave()
+}
+
+async function restoreView(): Promise<void> {
+  const saved = storage === null ? null : readView(storage, state.ownerId)
+  if (saved) {
+    state.diffMode = saved.mode
+    state.diffScope = saved.scope
+    if (saved.selection?.kind === 'commit' && derived?.loadedShas.has(saved.selection.sha)) {
+      await selectCommit(saved.selection.sha)
+    } else if (saved.selection?.kind === 'wip' && state.snapshot && wipSelected(state.snapshot.statuses, saved.selection.path)) {
+      selectWip(saved.selection.path)
+    }
+    const selection = state.selection
+    const file = saved.file
+    if (selection && file) {
+      const same =
+        selection.kind === 'commit'
+          ? file.source.kind === 'commit' && file.source.sha === selection.sha
+          : file.source.kind === 'worktree' && file.source.path === selection.path
+      if (same) {
+        state.file = file.path
+        await showDiff(file.source, file.path, file.oldPath)
+      }
+    }
+    $('graph').scrollTop = saved.graph
+    $('refs').scrollTop = saved.refs
+    $('detail').scrollTop = saved.detail
+    const body = document.getElementById('diff-body')
+    if (body) body.scrollTop = saved.diff
+    diffScroll = { graph: saved.graph, refs: saved.refs }
+  }
+  viewReady = true
 }
 
 /** A reload evicted the worktree diffs: fetch the open one again so the pane never shows stale disk state. */
@@ -363,6 +435,7 @@ async function selectCommit(sha: string): Promise<void> {
   state.detail = detailCache.get(sha) ?? null
   highlightSelection()
   renderDetailPane()
+  scheduleSave()
   if (state.detail) return
   try {
     const detail = await ask('graph.commit', { workspaceId: state.ownerId, sha })
@@ -385,6 +458,7 @@ function selectWip(path: string): void {
   state.file = null
   highlightSelection()
   renderDetailPane()
+  scheduleSave()
 }
 
 function selectFile(source: DiffSource, path: string, oldPath: string): void {
@@ -526,6 +600,8 @@ function wire(): void {
     state.filter = (event.target as HTMLInputElement).value
     renderRefs()
   })
+  for (const id of ['graph', 'refs', 'detail']) $(id).addEventListener('scroll', scheduleSave, { passive: true })
+  $('diff-pane').addEventListener('scroll', scheduleSave, { capture: true, passive: true })
 
   $('graph').addEventListener('click', (event) => {
     const row = (event.target as HTMLElement).closest<HTMLElement>('.row[data-id]')
@@ -606,10 +682,13 @@ async function main(): Promise<void> {
     }
     state.ownerId = context.workspaceId
     await reload()
+    await restoreView()
     window.setInterval(() => void tick(), TICK_MS)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void tick()
+      else saveView()
     })
+    window.addEventListener('pagehide', saveView)
   } catch (error) {
     // Before the page exists (or before the texts load) there is nothing to translate with.
     const box = document.createElement('pre')
