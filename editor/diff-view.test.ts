@@ -52,12 +52,12 @@ const count = (html: string, pattern: RegExp): number => [...html.matchAll(patte
 describe('ready split', () => {
   const html = renderDiffPane(view())
 
-  test('draws two gutters and two sides for every patch row, with hunk headers across the width', () => {
-    assert.equal(count(html, /class="dl dl-split/g), 5)
+  test('draws a gutter and a side for every row in each pane, with the hunk headers in both', () => {
+    assert.equal(count(html, /class="dl dl-split/g), 10)
     assert.equal(count(html, /class="gutter gutter-old"/g), 5)
     assert.equal(count(html, /class="gutter gutter-new"/g), 5)
-    assert.equal(count(html, /class="dl dl-hunk"/g), 2)
-    assert.equal(html.includes('@@ -1,3 +1,3 @@ notes'), true)
+    assert.equal(count(html, /class="dl dl-hunk"/g), 4)
+    assert.equal(count(html, /@@ -1,3 \+1,3 @@ notes/g), 2)
   })
 
   test('numbers the old and the new side', () => {
@@ -68,7 +68,7 @@ describe('ready split', () => {
   })
 
   test('marks the paired change and the characters inside it', () => {
-    assert.equal(count(html, /class="dl dl-split changed"/g), 2)
+    assert.equal(count(html, /class="dl dl-split changed"/g), 4)
     assert.equal(count(html, /class="intra"/g), 4)
     assert.equal(html.includes('<span class="intra">1</span>'), true)
     assert.equal(html.includes('<span class="intra">ELEVEN</span>'), true)
@@ -80,8 +80,13 @@ describe('ready split', () => {
     assert.equal(html.includes('data-block="1"'), true)
   })
 
-  test('lays every split row in one grid so the two sides always line up', () => {
+  test('gives each side its own pane, with the same rows in the same order', () => {
     assert.equal(html.includes('class="diff-grid diff-grid-split"'), true)
+    const [oldPane, newPane] = html.split('class="split-pane split-pane-new"')
+    assert.equal(count(oldPane, /class="dl dl-split/g), 5)
+    assert.equal(count(newPane, /class="dl dl-split/g), 5)
+    assert.equal(count(oldPane, /class="dl dl-hunk"/g), 2)
+    assert.equal(count(newPane, /class="dl dl-hunk"/g), 2)
     assert.equal(count(html, /class="gutter gutter-old"[^>]*data-block=/g), 2)
   })
 })
@@ -126,7 +131,7 @@ describe('special diffs', () => {
     const html = renderDiffPane(view({ state: { state: 'ready', diff: ready({ collapsed: true }) } }))
     assert.equal(html.includes('data-notice="collapsed"'), true)
     assert.equal(html.includes('data-notice="truncated"'), false)
-    assert.equal(count(html, /class="dl dl-split/g), 5)
+    assert.equal(count(html, /class="dl dl-split/g), 10)
   })
 
   test('truncated shows one notice', () => {
@@ -237,7 +242,7 @@ describe('open failures', () => {
 
   test('a failed open keeps the diff body', () => {
     const html = renderDiffPane(view({ openFailure: 'missing' }))
-    assert.equal(count(html, /class="dl dl-split/g), 5)
+    assert.equal(count(html, /class="dl dl-split/g), 10)
   })
 })
 

@@ -134,21 +134,37 @@ function hunkHtml(text: string): string {
 function splitHtml(hunks: Hunk[]): string {
   const rows = splitRows(hunks)
   const blocks = markers(rows)
-  return `<div class="diff-grid diff-grid-split">${rows
-    .map((row, index) => {
-      if (row.kind === 'hunk') return hunkHtml(row.text)
-      const oldClass = row.left ? (row.changed ? ' del' : '') : ' blank'
-      const newClass = row.right ? (row.changed ? ' add' : '') : ' blank'
-      return (
-        `<div class="dl dl-split${row.changed ? ' changed' : ''}">` +
-        `<span class="gutter gutter-old"${blockAttribute(blocks, index)}>${row.left ? row.left.line : ''}</span>` +
-        `<span class="side side-old${oldClass}"${row.left ? titleAttr(row.left.text) : ''}>${row.left ? sideHtml(row.left) : ''}</span>` +
-        `<span class="gutter gutter-new">${row.right ? row.right.line : ''}</span>` +
-        `<span class="side side-new${newClass}"${row.right ? titleAttr(row.right.text) : ''}>${row.right ? sideHtml(row.right) : ''}</span>` +
-        `</div>`
-      )
-    })
-    .join('')}</div>`
+  const paneHtml = (side: 'old' | 'new'): string => {
+    let digits = 1
+    for (const row of rows) {
+      if (row.kind !== 'row') continue
+      const line = side === 'old' ? row.left?.line : row.right?.line
+      digits = Math.max(digits, String(line ?? 0).length)
+    }
+    const body = rows
+      .map((row, index) => {
+        if (row.kind === 'hunk') return hunkHtml(row.text)
+        if (side === 'old') {
+          const oldClass = row.left ? (row.changed ? ' del' : '') : ' blank'
+          return (
+            `<div class="dl dl-split${row.changed ? ' changed' : ''}">` +
+            `<span class="gutter gutter-old"${blockAttribute(blocks, index)}>${row.left ? row.left.line : ''}</span>` +
+            `<span class="side side-old${oldClass}"${row.left ? titleAttr(row.left.text) : ''}>${row.left ? sideHtml(row.left) : ''}</span>` +
+            `</div>`
+          )
+        }
+        const newClass = row.right ? (row.changed ? ' add' : '') : ' blank'
+        return (
+          `<div class="dl dl-split${row.changed ? ' changed' : ''}">` +
+          `<span class="gutter gutter-new">${row.right ? row.right.line : ''}</span>` +
+          `<span class="side side-new${newClass}"${row.right ? titleAttr(row.right.text) : ''}>${row.right ? sideHtml(row.right) : ''}</span>` +
+          `</div>`
+        )
+      })
+      .join('')
+    return `<div class="split-pane split-pane-${side}" style="--gutter-ch: ${digits}">${body}</div>`
+  }
+  return `<div class="diff-grid diff-grid-split">${paneHtml('old')}${paneHtml('new')}</div>`
 }
 
 function inlineHtml(hunks: Hunk[]): string {

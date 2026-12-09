@@ -291,14 +291,27 @@ svg.lanes { display: block; overflow: hidden; }
   background: var(--orca-background);
 }
 .dl { display: grid; align-items: start; white-space: pre; min-width: max-content; }
+.diff-body:has(> .diff-grid-split) { display: flex; overflow: hidden; }
 .diff-grid-split {
-  display: grid;
+  display: flex;
+  flex: 1 1 auto;
   min-width: 0;
-  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  min-height: 0;
 }
-.diff-grid-split > .dl-split { display: contents; }
+.split-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+}
+.split-pane + .split-pane { border-left: 1px solid var(--orca-border); }
+.split-pane > .dl-split {
+  display: grid;
+  grid-template-columns: calc(var(--gutter-ch, 4) * 1ch + 16px) minmax(max-content, 1fr);
+  min-width: max-content;
+  min-height: 1.5em;
+}
 .dl-hunk {
-  display: block; padding: 2px 10px; grid-column: 1 / -1;
+  display: block; padding: 2px 10px;
   color: var(--lane-0); background: var(--orca-muted);
   border-top: 1px solid var(--orca-border); border-bottom: 1px solid var(--orca-border);
   font-size: 11px;
@@ -309,17 +322,14 @@ svg.lanes { display: block; overflow: hidden; }
   color: var(--orca-muted-foreground); background: var(--orca-card);
 }
 .side, .text { padding: 0 8px; overflow: hidden; }
-.diff-grid-split .side {
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
+.split-pane .gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-height: 1.5em;
 }
-.diff-grid-split > .dl-hunk {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dl-split .side-old + .gutter { border-left: 1px solid var(--orca-border); }
+.split-pane .side { min-height: 1.5em; }
+.split-pane > .dl-hunk { width: max-content; min-width: 100%; }
 .side-old.del, .dl-inline.del { background: color-mix(in srgb, var(--del) 12%, transparent); }
 .side-new.add, .dl-inline.add { background: color-mix(in srgb, var(--add) 12%, transparent); }
 .side-old.del .intra, .dl-inline.del .intra { background: color-mix(in srgb, var(--del) 30%, transparent); border-radius: 2px; }

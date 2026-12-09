@@ -216,12 +216,32 @@ function diffPaneKey(pane: DiffPane): string {
   return `${from}\0${pane.path}\0${pane.oldPath ?? ''}`
 }
 
+type DiffPaneScroll = { top: number; left: number }
+
+function readDiffScroll(body: HTMLElement): DiffPaneScroll {
+  const pane = body.querySelector<HTMLElement>('.split-pane')
+  return pane ? { top: pane.scrollTop, left: pane.scrollLeft } : { top: body.scrollTop, left: body.scrollLeft }
+}
+
+function applyDiffScroll(body: HTMLElement, at: DiffPaneScroll): void {
+  const panes = body.querySelectorAll<HTMLElement>('.split-pane')
+  if (panes.length === 0) {
+    body.scrollTop = at.top
+    body.scrollLeft = at.left
+    return
+  }
+  for (const pane of panes) {
+    pane.scrollTop = at.top
+    pane.scrollLeft = at.left
+  }
+}
+
 function paintDiff(): void {
   const host = $('diff-pane')
   const pane = state.diffPane
   const body = document.getElementById('diff-body')
   const key = pane ? diffPaneKey(pane) : ''
-  const scroll = body && key !== '' && paintedDiffKey === key ? body.scrollTop : 0
+  const at = body && key !== '' && paintedDiffKey === key ? readDiffScroll(body) : { top: 0, left: 0 }
   if (!pane) {
     host.innerHTML = ''
     document.querySelector('.app')?.classList.remove('diff-open')
@@ -240,7 +260,7 @@ function paintDiff(): void {
     openFailure: pane.openFailure
   })
   const next = document.getElementById('diff-body')
-  if (next) next.scrollTop = scroll
+  if (next) applyDiffScroll(next, at)
   paintedDiffKey = key
 }
 
@@ -519,6 +539,25 @@ async function openWorktree(path: string): Promise<void> {
 // ---------- events ----------
 
 function wire(): void {
+  let syncingPane = false
+  $('diff-pane').addEventListener(
+    'scroll',
+    (event) => {
+      const target = event.target as HTMLElement
+      if (syncingPane || !target.classList.contains('split-pane')) return
+      const sibling = target.classList.contains('split-pane-old')
+        ? target.parentElement?.querySelector<HTMLElement>('.split-pane-new')
+        : target.parentElement?.querySelector<HTMLElement>('.split-pane-old')
+      if (!sibling || (sibling.scrollTop === target.scrollTop && sibling.scrollLeft === target.scrollLeft)) return
+      syncingPane = true
+      sibling.scrollTop = target.scrollTop
+      sibling.scrollLeft = target.scrollLeft
+      window.requestAnimationFrame(() => {
+        syncingPane = false
+      })
+    },
+    { capture: true, passive: true }
+  )
   $('toolbar').addEventListener('click', (event) => {
     if ((event.target as HTMLElement).closest('#refresh')) void reload()
   })
