@@ -293,6 +293,7 @@ svg.lanes { display: block; overflow: hidden; }
 .dl { display: grid; align-items: start; white-space: pre; min-width: max-content; }
 .diff-grid-split {
   display: grid;
+  min-width: max-content;
   grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
 }
 .diff-grid-split > .dl-split { display: contents; }
