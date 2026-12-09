@@ -26,7 +26,6 @@ Version 0.1.2. The Graph tab, the 10-second refresh, the hidden-tab pause, and t
 - **Diff pane.** Split or inline rows, whole file or changes only, line numbers on both sides, changed-line and changed-word marks, previous and next change, text search with previous/next navigation, double-click a word to mark every occurrence, and **Open in Orca**. Each split side scrolls in its own pane with a visible scrollbar. Close the pane to return to the graph at the same scroll position.
 - **Automatic refresh.** Every 10 seconds the tab compares a git-state fingerprint. It reloads the graph when the fingerprint moves and updates the WIP rows when only the uncommitted files changed. The timer pauses while the tab is hidden. **Refresh** checks immediately.
 - **Status bar button.** A **Worktree Graph** item in the status bar opens the Graph tab in the focused worktree.
-- **New tab entry.** **Worktree Graph** in the tab bar + menu creates an untitled `.orca-graph` file and opens the Graph tab in the active workspace.
 - **English and Vietnamese UI.**
 
 ## Install as a development plugin

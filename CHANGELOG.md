@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - In split view, a search match on an unchanged context line is counted once and marked on both sides.
 - The diff pane's scrollbars are wider and higher-contrast, so they stay visible.
 
+### Removed
+
+- The **New tab** entry in the tab bar + menu, which created untitled `.orca-graph` files. Open the graph from the command palette or the status bar.
+
 ## [0.1.2] - 2026-12-09
 
 ### Added

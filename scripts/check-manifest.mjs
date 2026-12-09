@@ -66,7 +66,7 @@ expect(commandIds.includes(COMMAND_ID), `orca-plugin.json has no command ${COMMA
 const statusBarItems = manifest.contributes?.statusBarItems ?? []
 expect(statusBarItems.some((item) => item.command === COMMAND_ID), `orca-plugin.json has no status bar item for ${COMMAND_ID}`)
 const newFiles = manifest.contributes?.newFiles ?? []
-expect(newFiles.some((item) => item.extension === SENTINEL), `orca-plugin.json has no new file for ${SENTINEL}`)
+expect(newFiles.length === 0, 'orca-plugin.json registers a new file entry, which leaves untitled files')
 const customEditors = manifest.contributes?.customEditors ?? []
 expect(
   customEditors.some((editor) => [...(editor.filenames ?? []), ...(editor.extensions ?? [])].includes(SENTINEL)),

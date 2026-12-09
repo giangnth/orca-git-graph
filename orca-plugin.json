@@ -43,14 +43,6 @@
         "frame": "any"
       }
     ],
-    "newFiles": [
-      {
-        "id": "worktree-graph",
-        "title": "Worktree Graph",
-        "extension": ".orca-graph",
-        "icon": "icon.png"
-      }
-    ],
     "statusBarItems": [
       {
         "id": "worktree-graph-open",
