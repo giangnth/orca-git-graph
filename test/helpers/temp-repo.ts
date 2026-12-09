@@ -34,6 +34,12 @@ export type TempRepo = {
    * and committer date, so a test can give every commit its own date.
    */
   commitFile(cwd: string, file: string, content: string, unixTime?: number): void
+  /**
+   * Makes a real bare repository `origin.git` next to the main worktree, adds it as remote `origin`
+   * and runs `git push -u origin main`, so `main` has an upstream and `refs/remotes/origin/main`
+   * exists. Returns the bare repository's path. Not for `{ bare: true }` repos.
+   */
+  addOrigin(): string
   /** Removes the whole temp directory. */
   cleanup(): void
 }
@@ -76,6 +82,13 @@ export function createTempRepo(options: { bare?: boolean } = {}): TempRepo {
       return realpathSync(path)
     },
     commitFile,
+    addOrigin() {
+      const origin = join(root, 'origin.git')
+      git(root, 'init', '-q', '--bare', '-b', 'main', origin)
+      git(main, 'remote', 'add', 'origin', origin)
+      git(main, 'push', '-q', '-u', 'origin', 'main')
+      return realpathSync(origin)
+    },
     cleanup() {
       rmSync(root, { recursive: true, force: true })
     }

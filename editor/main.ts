@@ -1,7 +1,18 @@
 // The Graph tab. It finds its worktree once, asks the worker for the data (`src/protocol.ts`) and
 // draws it with graph.ts, ref-list.ts, detail.ts and diff-view.ts. The decisions live in logic.ts
 // and load.ts; this file only keeps the state, draws, and turns clicks into those calls.
-import type { CommitDetail, DiffMode, DiffSource, FileDiff, GraphWorktree, WorktreeStatus } from '../src/protocol.ts'
+import { discardEffect } from '../src/protocol.ts'
+import type {
+  CommitDetail,
+  DiffMode,
+  DiffSource,
+  DiscardFailure,
+  FileDiff,
+  GraphWorktree,
+  PushTargetsAnswer,
+  StatusFile,
+  WorktreeStatus
+} from '../src/protocol.ts'
 import { renderDetail, type DetailView } from './detail.ts'
 import {
   diffBlockCount,
@@ -14,7 +25,16 @@ import { matchOffsets } from './find.ts'
 import { graphWidth, renderGraph, type GraphView } from './graph.ts'
 import { initI18n, t } from './i18n.ts'
 import { loadSnapshot, revealRef, type Ask, type Snapshot } from './load.ts'
-import { buildRows, esc, laneEmphasis, ownerChain, refreshPlan, tickPlan, wipId, wipSelected, worktreeName } from './logic.ts'
+import { buildRows, esc, laneEmphasis, ownerChain, refreshPlan, shortSha, tickPlan, wipId, wipSelected, worktreeName } from './logic.ts'
+import {
+  discardBlockedReason,
+  discardBlockedText,
+  discardConfirm,
+  pushBlockedText,
+  pushFailureText,
+  pushMenuState,
+  type DiscardConfirm
+} from './menu.ts'
 import { renderRefList, type SectionKey } from './ref-list.ts'
 
 type Selection = { kind: 'commit'; sha: string } | { kind: 'wip'; path: string }
@@ -44,6 +64,8 @@ const state = {
   loading: false,
   error: null as string | null,
   notice: null as string | null,
+  actionNotice: null as string | null,
+  pushing: null as { sha: string; target: string | null } | null,
   selection: null as Selection | null,
   detail: null as CommitDetail | null,
   detailError: null as string | null,
@@ -60,6 +82,11 @@ let diffToken = 0
 let tickInFlight = false
 let diffScroll = { graph: 0, refs: 0 }
 let paintedDiffKey = ''
+type MenuEntry = { label: string; hint: string | null; disabled: boolean; run: (() => void) | null }
+let menuEl: HTMLElement | null = null
+let menuEntries: MenuEntry[] = []
+let menuSeq = 0
+let confirmEl: HTMLElement | null = null
 type DiffFind = { kind: 'find' | 'word'; term: string; index: number }
 type FindGroup = { ranges: Range[] }
 let diffFind: DiffFind | null = null
@@ -141,6 +168,11 @@ function renderToolbar(): void {
   if (snapshot?.refsTruncated) bits.push(`<span class="pill">${esc(t('toolbar.refsTruncated'))}</span>`)
   const failed = snapshot?.statuses.filter((s) => s.failed).length ?? 0
   if (failed > 0) bits.push(`<span class="pill warn">${esc(t('toolbar.statusFailed', { n: failed }))}</span>`)
+  if (state.pushing) {
+    const target = state.pushing.target ?? ''
+    bits.push(`<span class="pill">${esc(t('menu.pushing', { sha: shortSha(state.pushing.sha), target }))}</span>`)
+  }
+  if (state.actionNotice) bits.push(`<span class="pill warn" role="status">${esc(state.actionNotice)}</span>`)
   if (state.notice) bits.push(`<span class="pill warn" role="status">${esc(state.notice)}</span>`)
   $('toolbar').innerHTML =
     `<strong>${esc(t('app.title'))}</strong>${bits.join('')}<span class="spacer"></span>` +
@@ -476,12 +508,111 @@ function refreshOpenWorktreeDiff(): void {
 }
 
 function renderAll(): void {
+  closeMenu()
   document.documentElement.style.setProperty('--graph-w', `${graphWidth(derived?.view.maxLanes ?? 1)}px`)
   renderToolbar()
   renderRefs()
   renderGraphPane()
   renderDetailPane()
   paintDiff()
+}
+
+function closeMenu(): void {
+  if (menuEl === null) return
+  menuEl.remove()
+  menuEl = null
+  menuEntries = []
+  menuSeq++
+}
+
+function paintMenu(entries: MenuEntry[]): void {
+  if (menuEl === null) return
+  menuEntries = entries
+  menuEl.replaceChildren(
+    ...entries.map((entry, index) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'menu-item'
+      button.setAttribute('role', 'menuitem')
+      button.dataset.menuIndex = String(index)
+      button.disabled = entry.disabled
+      const label = document.createElement('span')
+      label.className = 'menu-label'
+      label.textContent = entry.label
+      button.append(label)
+      if (entry.hint) {
+        const hint = document.createElement('span')
+        hint.className = 'menu-hint'
+        hint.textContent = entry.hint
+        button.append(hint)
+      }
+      return button
+    })
+  )
+}
+
+function showMenu(x: number, y: number, entries: MenuEntry[]): number {
+  closeMenu()
+  const el = document.createElement('div')
+  el.className = 'menu'
+  el.setAttribute('role', 'menu')
+  el.addEventListener('click', (event) => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('[data-menu-index]')
+    if (!item || item.hasAttribute('disabled')) return
+    const entry = menuEntries[Number(item.dataset.menuIndex)]
+    closeMenu()
+    entry?.run?.()
+  })
+  document.body.append(el)
+  menuEl = el
+  paintMenu(entries)
+  const rect = el.getBoundingClientRect()
+  el.style.left = `${Math.max(4, Math.min(x, window.innerWidth - rect.width - 8))}px`
+  el.style.top = `${Math.max(4, Math.min(y, window.innerHeight - rect.height - 8))}px`
+  return menuSeq
+}
+
+function closeConfirm(): void {
+  confirmEl?.remove()
+  confirmEl = null
+}
+
+function openConfirm(text: DiscardConfirm, onConfirm: () => void): void {
+  closeConfirm()
+  const overlay = document.createElement('div')
+  overlay.className = 'dialog-backdrop'
+  const dialog = document.createElement('div')
+  dialog.className = 'dialog'
+  dialog.setAttribute('role', 'dialog')
+  dialog.setAttribute('aria-modal', 'true')
+  const title = document.createElement('h3')
+  title.textContent = text.title
+  const body = document.createElement('p')
+  body.textContent = text.body
+  const actions = document.createElement('div')
+  actions.className = 'dialog-actions'
+  const cancel = document.createElement('button')
+  cancel.type = 'button'
+  cancel.className = 'btn'
+  cancel.textContent = text.cancel
+  const confirm = document.createElement('button')
+  confirm.type = 'button'
+  confirm.className = 'btn danger'
+  confirm.textContent = text.confirm
+  cancel.addEventListener('click', () => closeConfirm())
+  confirm.addEventListener('click', () => {
+    closeConfirm()
+    onConfirm()
+  })
+  actions.append(cancel, confirm)
+  dialog.append(title, body, actions)
+  overlay.append(dialog)
+  overlay.addEventListener('pointerdown', (event) => {
+    if (event.target === overlay) closeConfirm()
+  })
+  document.body.append(overlay)
+  confirmEl = overlay
+  cancel.focus()
 }
 
 // ---------- actions ----------
@@ -725,6 +856,121 @@ async function openWorktree(path: string): Promise<void> {
   renderToolbar()
 }
 
+function notify(body: string): void {
+  void orca.host.call('notifications.show', { title: t('app.title'), body }).catch(() => {})
+}
+
+function reportAction(text: string): void {
+  state.actionNotice = text
+  renderToolbar()
+  notify(text)
+}
+
+function discardFailureText(reason: DiscardFailure, messageText: string | null): string {
+  switch (reason) {
+    case 'changed':
+      return t('discard.changed')
+    case 'directory':
+      return t('discard.blocked.directory')
+    case 'conflict':
+      return t('discard.blocked.conflict')
+    case 'outside':
+      return t('discard.outside')
+    case 'failed':
+      return t('discard.failed', { message: messageText ?? '' })
+  }
+}
+
+function pushEntries(sha: string, targets: PushTargetsAnswer | null, errorHint: string | null): MenuEntry[] {
+  const pending = pushMenuState(state.pushing, targets)
+  const label = t('menu.push')
+  if (pending.kind === 'pushing') {
+    return [
+      { label, hint: t('menu.pushing', { sha: shortSha(state.pushing?.sha ?? sha), target: pending.target ?? '' }), disabled: true, run: null }
+    ]
+  }
+  if (pending.kind === 'checking') return [{ label, hint: errorHint ?? t('menu.checking'), disabled: true, run: null }]
+  if (pending.kind === 'blocked') return [{ label, hint: pushBlockedText(pending.reason), disabled: true, run: null }]
+  return [
+    { label, hint: t('menu.push.target', { target: pending.target }), disabled: false, run: () => void runPush(sha, pending.branch, pending.target) }
+  ]
+}
+
+async function openCommitMenu(sha: string, x: number, y: number): Promise<void> {
+  void selectCommit(sha)
+  const seq = showMenu(x, y, pushEntries(sha, null, null))
+  try {
+    const targets = await ask('graph.pushTargets', { workspaceId: state.ownerId, sha })
+    if (menuEl === null || menuSeq !== seq) return
+    paintMenu(pushEntries(sha, targets, null))
+  } catch {
+    if (menuEl === null || menuSeq !== seq) return
+    paintMenu(pushEntries(sha, null, t('menu.push.checkFailed')))
+  }
+}
+
+function askDiscard(worktree: string, file: StatusFile): void {
+  const text = discardConfirm(discardEffect(file.code, file.oldPath), file.path, file.oldPath)
+  openConfirm(text, () => void runDiscard(worktree, file.path, file.code))
+}
+
+function openDiscardMenu(worktree: string, path: string, x: number, y: number): void {
+  const status = state.snapshot?.statuses.find((s) => s.path === worktree)
+  const file = status?.files.find((f) => f.path === path)
+  if (!file) return
+  const label = t('menu.discard')
+  const blocked = discardBlockedReason(file.code, file.path)
+  if (blocked) {
+    showMenu(x, y, [{ label, hint: discardBlockedText(blocked), disabled: true, run: null }])
+    return
+  }
+  selectFile({ kind: 'worktree', path: worktree }, file.path, file.oldPath ?? '')
+  showMenu(x, y, [{ label, hint: null, disabled: false, run: () => askDiscard(worktree, file) }])
+}
+
+async function runDiscard(worktree: string, path: string, code: string): Promise<void> {
+  try {
+    const answer = await ask('graph.discard', { workspaceId: state.ownerId, worktree, path, code })
+    if (!answer.discarded) {
+      reportAction(discardFailureText(answer.reason, answer.message ?? null))
+      return
+    }
+    state.actionNotice = null
+    notify(t('discard.done', { path }))
+    const pane = state.diffPane
+    if (pane?.source.kind === 'worktree' && pane.source.path === worktree && pane.path === path) closeDiff()
+    try {
+      const status = await ask('graph.status', { workspaceId: state.ownerId })
+      applyStatuses(status.statuses, status.fingerprint)
+    } catch (error) {
+      reportAction(message(error))
+    }
+  } catch (error) {
+    reportAction(message(error))
+  }
+}
+
+async function runPush(sha: string, branch: string, target: string): Promise<void> {
+  if (state.pushing) return
+  state.pushing = { sha, target }
+  state.actionNotice = null
+  renderToolbar()
+  try {
+    const answer = await ask('graph.push', { workspaceId: state.ownerId, sha, branch })
+    if (answer.pushed) {
+      notify(t('push.done', { target: answer.label }))
+      await reload()
+      return
+    }
+    reportAction(pushFailureText(answer.reason, answer.message))
+  } catch (error) {
+    reportAction(message(error))
+  } finally {
+    state.pushing = null
+    renderToolbar()
+  }
+}
+
 // ---------- events ----------
 
 function wire(): void {
@@ -767,6 +1013,19 @@ function wire(): void {
     const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-open]')
     if (chip?.dataset.open) void openWorktree(chip.dataset.open)
   })
+  $('graph').addEventListener('contextmenu', (event) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('.row[data-kind="commit"]')
+    if (!row?.dataset.id) return
+    event.preventDefault()
+    void openCommitMenu(row.dataset.id, event.clientX, event.clientY)
+  })
+  $('detail').addEventListener('contextmenu', (event) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-file]')
+    const selection = state.selection
+    if (!row?.dataset.file || selection?.kind !== 'wip') return
+    event.preventDefault()
+    openDiscardMenu(selection.path, row.dataset.file, event.clientX, event.clientY)
+  })
 
   $('refs').addEventListener('click', (event) => {
     const target = event.target as HTMLElement
@@ -788,7 +1047,7 @@ function wire(): void {
   $('detail').addEventListener('click', (event) => {
     const target = event.target as HTMLElement
     const file = target.closest<HTMLElement>('[data-file]')
-    if (file?.dataset.file) {
+    if (file?.dataset.file && !file.dataset.file.endsWith('/')) {
       const selection = state.selection
       if (selection?.kind === 'commit') selectFile({ kind: 'commit', sha: selection.sha }, file.dataset.file, file.dataset.oldPath ?? '')
       else if (selection?.kind === 'wip') selectFile({ kind: 'worktree', path: selection.path }, file.dataset.file, file.dataset.oldPath ?? '')
@@ -837,8 +1096,24 @@ function wire(): void {
     markWordFromSelection()
   })
 
+  document.addEventListener('pointerdown', (event) => {
+    if (menuEl === null) return
+    if (!(event.target as HTMLElement).closest('.menu')) closeMenu()
+  }, true)
+  document.addEventListener('scroll', () => closeMenu(), true)
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !state.diffPane) return
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (confirmEl) {
+      event.preventDefault()
+      closeConfirm()
+      return
+    }
+    if (menuEl) {
+      event.preventDefault()
+      closeMenu()
+      return
+    }
+    if (!state.diffPane) return
     event.preventDefault()
     closeDiff()
   })

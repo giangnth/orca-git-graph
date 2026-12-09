@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Right-click a changed file of a WIP row to discard its changes, after a confirm that names the file and what is lost; right-click a commit row to push up to that commit, with the reason shown when it cannot.
 - Search in the diff view, with a match count and previous/next navigation, and a double-click on a word marks every occurrence while the clicked one stays brighter.
 
 ### Changed

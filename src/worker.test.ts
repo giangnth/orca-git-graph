@@ -177,6 +177,9 @@ describe('graph requests', () => {
       ['graph.commit', { workspaceId: WS(1), sha }],
       ['graph.diff', { workspaceId: WS(1), source: { kind: 'commit', sha }, path: 'README.md', mode: 'file' }],
       ['graph.openFile', { workspaceId: WS(2), path: 'f.txt' }],
+      ['graph.discard', { workspaceId: WS(2), worktree: feature, path: 'f.txt', code: ' M' }],
+      ['graph.pushTargets', { workspaceId: WS(1), sha }],
+      ['graph.push', { workspaceId: WS(1), sha, branch: 'main' }],
       ['worktree.open', { path: feature }]
     ]
     for (const [name, input] of inputs) {
@@ -437,5 +440,95 @@ describe('graph requests', () => {
     assert.deepEqual(await w.request('worktree.open', { path: detached }), { opened: false, reason: 'not-managed' })
     assert.equal(w.host.callsOf('workspace.open').length, 0)
     assert.deepEqual(w.refusals, [])
+  })
+})
+
+describe('git write requests', () => {
+  let repo: TempRepo
+  let origin: string
+  let feature: string
+
+  beforeEach(() => {
+    repo = createTempRepo()
+    origin = repo.addOrigin()
+    feature = repo.addWorktree('feature')
+    repo.commitFile(feature, 'f.txt', 'f\n')
+  })
+  afterEach(() => repo.cleanup())
+
+  const TARGET = { branch: 'main', remote: 'origin', remoteRef: 'refs/heads/main', label: 'origin/main' }
+
+  const mount = async () => {
+    const host = mockHost({
+      results: {
+        'workspace.list': {
+          workspaces: [
+            { id: WS(1), kind: 'worktree', name: 'main', path: repo.main, branch: 'main', hostId: 'local' },
+            { id: WS(2), kind: 'worktree', name: 'feature', path: feature, branch: 'feature', hostId: 'local' },
+            { id: WS(9), kind: 'folder', name: 'plain', path: join(repo.root, 'plain'), branch: null, hostId: 'local' }
+          ],
+          truncated: false
+        }
+      }
+    })
+    const run: RunCommand = async () => {
+      throw Object.assign(new Error('spawn orca ENOENT'), { code: 'ENOENT' })
+    }
+    const activate = (orca: OrcaWorkerApi): void => worker.registerHandlers(orca, { runCommand: run })
+    return mountWorker({ default: activate }, { host })
+  }
+
+  test('graph.discard returns one file of a worktree to HEAD', async () => {
+    writeFileSync(join(feature, 'f.txt'), 'changed\n')
+    const w = await mount()
+    assert.deepEqual(await w.request('graph.discard', { workspaceId: WS(2), worktree: feature, path: 'f.txt', code: ' M' }), { discarded: true })
+    assert.equal(readFileSync(join(feature, 'f.txt'), 'utf8'), 'f\n')
+  })
+
+  test('graph.discard refuses a code the file no longer has and writes nothing', async () => {
+    writeFileSync(join(feature, 'f.txt'), 'changed\n')
+    const w = await mount()
+    assert.deepEqual(await w.request('graph.discard', { workspaceId: WS(2), worktree: feature, path: 'f.txt', code: 'D ' }), {
+      discarded: false,
+      reason: 'changed'
+    })
+    assert.equal(readFileSync(join(feature, 'f.txt'), 'utf8'), 'changed\n')
+  })
+
+  test('graph.discard refuses a worktree this repository does not have, and a path out of it', async () => {
+    const w = await mount()
+    const foreign = await failure(w.request('graph.discard', { workspaceId: WS(2), worktree: join(repo.root, 'elsewhere'), path: 'f.txt', code: ' M' }))
+    assert.equal(foreign.code, 'invalid_params')
+    const escape = await failure(w.request('graph.discard', { workspaceId: WS(2), worktree: feature, path: '../f.txt', code: ' M' }))
+    assert.equal(escape.code, 'invalid_params')
+  })
+
+  test('graph.pushTargets answers the upstream of a commit the branch holds', async () => {
+    const before = git(repo.main, 'rev-parse', 'HEAD').trim()
+    repo.commitFile(repo.main, 'a.txt', 'a\n')
+    const tip = git(repo.main, 'rev-parse', 'HEAD').trim()
+    const w = await mount()
+    assert.deepEqual(await w.request('graph.pushTargets', { workspaceId: WS(1), sha: tip }), { ok: true, ...TARGET })
+    assert.deepEqual(await w.request('graph.pushTargets', { workspaceId: WS(1), sha: before }), { ok: false, reason: 'already-pushed' })
+  })
+
+  test('graph.push sends the commit to the upstream and refuses another branch', async () => {
+    repo.commitFile(repo.main, 'a.txt', 'a\n')
+    const tip = git(repo.main, 'rev-parse', 'HEAD').trim()
+    const w = await mount()
+    assert.deepEqual(await w.request('graph.push', { workspaceId: WS(1), sha: tip, branch: 'feature' }), {
+      pushed: false,
+      reason: 'branch-changed',
+      message: null
+    })
+    assert.deepEqual(await w.request('graph.push', { workspaceId: WS(1), sha: tip, branch: 'main' }), { pushed: true, label: 'origin/main' })
+    assert.equal(git(origin, 'rev-parse', 'refs/heads/main').trim(), tip)
+  })
+
+  test('graph.pushTargets refuses a sha that is not a full id and a folder workspace', async () => {
+    const w = await mount()
+    const sha = git(repo.main, 'rev-parse', 'HEAD').trim()
+    assert.equal((await failure(w.request('graph.pushTargets', { workspaceId: WS(1), sha: 'HEAD' }))).code, 'invalid_params')
+    assert.equal((await failure(w.request('graph.pushTargets', { workspaceId: WS(9), sha }))).code, 'invalid_params')
   })
 })

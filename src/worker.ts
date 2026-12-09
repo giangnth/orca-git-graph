@@ -1,11 +1,12 @@
 import { realpath, stat } from 'node:fs/promises'
-import { isAbsolute, join, sep } from 'node:path'
+import { join, sep } from 'node:path'
 import type { HostResult } from 'orca/host'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { listWorktrees, readCommitDetail, readCommitPage, readFileDiff, readFingerprint, readRefs, readStatuses, realpathOr } from './git.ts'
+import { isRelativePath, listWorktrees, readCommitDetail, readCommitPage, readFileDiff, readFingerprint, readRefs, readStatuses, realpathOr } from './git.ts'
+import { discardFile, pushUpTo, readPushTargets } from './git-write.ts'
 import { readOrcaMeta, type RunCommand } from './orca-meta.ts'
 import { ensureSentinel } from './sentinel.ts'
-import type { DiffMode, DiffSource, FileDiff, GraphWorktree, OpenFileAnswer, OpenWorktreeAnswer, WorktreesAnswer } from './protocol.ts'
+import type { DiffMode, DiffSource, DiscardAnswer, FileDiff, GraphWorktree, OpenFileAnswer, OpenWorktreeAnswer, WorktreesAnswer } from './protocol.ts'
 
 const OPEN_COMMAND = 'worktree-graph.open'
 const SENTINEL = '.orca-graph'
@@ -82,10 +83,6 @@ async function worktreesAnswer(orca: OrcaWorkerApi, workspaceId: string, deps: W
 
 type DiffInput = { workspaceId: string; source: DiffSource; path: string; oldPath?: string | null; mode: DiffMode }
 
-function isRelativePath(path: string): boolean {
-  return path !== '' && !isAbsolute(path) && !path.split(/[\\/]/).includes('..')
-}
-
 async function containsRegularFile(root: string, path: string): Promise<boolean> {
   try {
     const base = await realpath(root)
@@ -114,6 +111,16 @@ async function diffAnswer(orca: OrcaWorkerApi, input: DiffInput): Promise<FileDi
   }
   const diff = await readFileDiff(cwd, input.source, input.path, input.oldPath, input.mode)
   return { ...diff, openable: await isOpenable(ownerPath, cwd, input.source, input.path) }
+}
+
+type DiscardInput = { workspaceId: string; worktree: string; path: string; code: string }
+
+async function discardAnswer(orca: OrcaWorkerApi, input: DiscardInput): Promise<DiscardAnswer> {
+  const ownerPath = await workspacePath(orca, input.workspaceId)
+  const target = await realpathOr(input.worktree)
+  const worktree = (await listWorktrees(ownerPath)).find((w) => w.path === target)
+  if (!worktree || worktree.isBare || worktree.prunable) throw new RangeError(`not a readable worktree: ${input.worktree}`)
+  return discardFile(worktree.path, input.path, input.code)
 }
 
 async function openFileAnswer(orca: OrcaWorkerApi, workspaceId: string, path: string): Promise<OpenFileAnswer> {
@@ -171,6 +178,18 @@ export function registerHandlers(orca: OrcaWorkerApi, deps: WorkerDeps = {}): vo
   orca.panels.handle('graph.diff', (input) => guarded(diffAnswer(orca, input)))
 
   orca.panels.handle('graph.openFile', ({ workspaceId, path }) => openFileAnswer(orca, workspaceId, path))
+
+  orca.panels.handle('graph.discard', (input) => guarded(discardAnswer(orca, input)))
+
+  orca.panels.handle('graph.pushTargets', async ({ workspaceId, sha }) => {
+    const ownerPath = await workspacePath(orca, workspaceId)
+    return guarded(readPushTargets(ownerPath, sha))
+  })
+
+  orca.panels.handle('graph.push', async ({ workspaceId, sha, branch }) => {
+    const ownerPath = await workspacePath(orca, workspaceId)
+    return guarded(pushUpTo(ownerPath, sha, branch))
+  })
 
   orca.panels.handle('worktree.open', async ({ path }): Promise<OpenWorktreeAnswer> => {
     const target = await realpathOr(path)

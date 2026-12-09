@@ -7,7 +7,9 @@
 - TypeScript with no build step. Orca transpiles `.ts` files when it loads them, and does not check
   types. `tsc` only checks.
 - The worker runs the machine's `git` through `node:child_process` (`execFile` with a timeout). It
-  is read-only for git, except for the one `.orca-graph` line it appends to `.git/info/exclude`.
+  reads git in `src/git.ts` and writes only in `src/git-write.ts`, through the two actions the person
+  picks: Discard changes and Push up to here (ADR-0005). It also appends one `.orca-graph` line to
+  `.git/info/exclude`.
 - The editor runs in an Orca frame. It never gets a file path. It reaches the worker with
   `orca.plugin.request` and finds its worktree with `orca.host.call('workspace.readContext')`.
 - Plugin types are generated into `.orca/types/` by `orca plugin types .`. Never edit `.orca/`.

@@ -74,7 +74,7 @@ function wipHtml(view: Extract<DetailView, { kind: 'wip' }>): string {
       const title = f.oldPath ? `${f.oldPath} → ${f.path}` : f.path
       const code = statusLetter(f.code)
       const body = `<span class="code code-${esc(code)}">${esc(code)}</span><span class="path">${label}</span>`
-      if (f.path.endsWith('/')) return `<div class="file" title="${esc(title)}">${body}</div>`
+      if (f.path.endsWith('/')) return `<div class="file" title="${esc(title)}" data-file="${esc(f.path)}">${body}</div>`
       const selected = f.path === view.file ? ' is-selected' : ''
       return (
         `<div class="file clickable${selected}" data-file="${esc(f.path)}" data-old-path="${esc(f.oldPath ?? '')}" title="${esc(title)}">` +

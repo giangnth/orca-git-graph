@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstat, open, readFile, readlink, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import type {
   ChangedFile,
@@ -282,10 +282,15 @@ const ANSWER_MAX_BYTES = 900 * 1024
 
 type DiffBody = Omit<FileDiff, 'openable'>
 
+/** A path inside a worktree: not empty, not absolute, no `..` segment. */
+export function isRelativePath(path: string): boolean {
+  return path !== '' && !isAbsolute(path) && !path.split(/[\\/]/).includes('..')
+}
+
 // A full object name. Anything else (`HEAD`, `--output=x`) is not a commit id for this plugin.
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 
-function assertSha(sha: string): void {
+export function assertSha(sha: string): void {
   if (!FULL_SHA.test(sha)) throw new RangeError(`not a full commit id: ${sha}`)
 }
 

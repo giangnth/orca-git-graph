@@ -47,7 +47,7 @@ describe('keys in the code', () => {
     .join('\n')
   // `t('key'` calls, plus the agent states that graph.ts maps to keys, plus the two workspace
   // statuses that `workspaceStatusBadge` reads as `status.${status}`.
-  const used = new Set([...code.matchAll(/\bt\('([\w.]+)'/g), ...code.matchAll(/: '(agent\.\w+)'/g)].map((m) => m[1]))
+  const used = new Set([...code.matchAll(/\bt\('([\w.-]+)'/g), ...code.matchAll(/: '(agent\.\w+)'/g)].map((m) => m[1]))
   for (const key of ['status.todo', 'status.completed']) used.add(key)
 
   test('every key the code asks for is in en.json and vi.json', () => {

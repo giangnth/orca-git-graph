@@ -62,7 +62,7 @@ Run these commands from this folder.
    - `workspace:write`: open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands.
    - `notifications:show`: show desktop notifications labeled with the plugin name.
 
-   The plugin uses the read grant for the worktree list and the focused worktree, the write grant only to open the `.orca-graph` tab, and the notification grant for the folder, remote-workspace, and missing-workspace notices.
+   The plugin uses the read grant for the worktree list and the focused worktree, the write grant only to open the `.orca-graph` tab, and the notification grant for the folder, remote-workspace, and missing-workspace notices and for the results of Discard changes and Push up to here.
 
 3. Inspect what you approve:
 
@@ -125,11 +125,12 @@ GitHub Actions runs only the `npm run e2e` gate. The Orca CLI and the generated 
 
 ## Architecture and decisions
 
-The plugin has a trusted worker (`src/worker.ts`) that reads git, and a custom editor (`editor/main.ts`) that draws the Graph tab. The worker writes only the empty `.orca-graph` file and one `.orca-graph` line in `.git/info/exclude`.
+The plugin has a trusted worker (`src/worker.ts`) that reads git in `src/git.ts`, and a custom editor (`editor/main.ts`) that draws the Graph tab. The worker writes git only in `src/git-write.ts`, through the person's Discard changes and Push up to here actions. Its only other writes are the empty `.orca-graph` file and one `.orca-graph` line in `.git/info/exclude`.
 
 - [ADR-0001: Open the Graph tab through a file](docs/adr/0001-ui-graph-tab-qua-file-moi.md)
 - [ADR-0002: Read a unified patch for the diff pane](docs/adr/0002-ui-diff-pane.md)
 - [ADR-0003: Refresh with a 10-second poll and a git-state fingerprint](docs/adr/0003-arch-refresh-polling-fingerprint.md)
+- [ADR-0005: Git writes only through the person's explicit actions](docs/adr/0005-arch-ghi-git-qua-hanh-dong-tuong-minh.md)
 - [GLOSSARY.md](GLOSSARY.md)
 
 ## Contributing

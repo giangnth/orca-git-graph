@@ -51,6 +51,24 @@ An editor tab in Orca that shows the commit graph, the ref list and the commit d
 one worktree and always shows that worktree's repository.
 _Avoid_: graph panel, graph view
 
+**Context menu**:
+The menu the Graph tab draws in its own page when a file of a WIP row or a commit row is
+right-clicked. It holds the git write actions of ADR-0005. Orca gives plugins no native menu, so it is
+not Orca's menu.
+_Avoid_: right-click menu, popup, popover (the hover card of a worktree label is a different thing)
+
+**Discard changes**:
+The context-menu action that returns one file of a WIP row to HEAD, losing both its staged and
+unstaged changes. A file new since HEAD, staged or untracked, is deleted from disk. It runs only after
+a confirm, and only if the file still has the status the WIP row showed.
+_Avoid_: revert (that is `git revert`, a new commit), reset, undo, clean
+
+**Push up to here**:
+The context-menu action on a commit that pushes that commit and its ancestors to the upstream of the
+branch checked out in the worktree the Graph tab belongs to. Commits after it stay local. It never
+forces and never fetches first.
+_Avoid_: push branch, push commit (git pushes refs, not single commits), sync
+
 ## Orca concepts
 
 **Workspace**:
