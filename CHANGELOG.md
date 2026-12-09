@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- In split view, a search match on an unchanged context line is counted once and marked on both sides.
 - The diff pane's scrollbars are wider and higher-contrast, so they stay visible.
 
 ## [0.1.2] - 2026-12-09

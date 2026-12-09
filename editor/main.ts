@@ -10,6 +10,7 @@ import {
   type DiffViewMode,
   type OpenFailure
 } from './diff-view.ts'
+import { matchOffsets } from './find.ts'
 import { graphWidth, renderGraph, type GraphView } from './graph.ts'
 import { initI18n, t } from './i18n.ts'
 import { loadSnapshot, revealRef, type Ask, type Snapshot } from './load.ts'
@@ -60,8 +61,9 @@ let tickInFlight = false
 let diffScroll = { graph: 0, refs: 0 }
 let paintedDiffKey = ''
 type DiffFind = { kind: 'find' | 'word'; term: string; index: number }
+type FindGroup = { ranges: Range[] }
 let diffFind: DiffFind | null = null
-let findRanges: Range[] = []
+let findGroups: FindGroup[] = []
 let findTimer = 0
 const detailCache = new Map<string, CommitDetail>()
 const diffCache = new Map<string, FileDiff>()
@@ -244,10 +246,6 @@ function findInput(): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>('#diff-pane [data-search-input]')
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 type FindNode = { node: Text; start: number }
 
 function nodeAt(nodes: FindNode[], offset: number): FindNode | null {
@@ -260,38 +258,66 @@ function nodeAt(nodes: FindNode[], offset: number): FindNode | null {
   return found
 }
 
-function findTextRanges(term: string, wholeWord: boolean): Range[] {
-  const roots = document.querySelectorAll<HTMLElement>('#diff-body .split-pane .side, #diff-body .text')
-  if (roots.length === 0) return []
-  const pattern = wholeWord
-    ? new RegExp(`(?<![\\p{L}\\p{N}_$])${escapeRegExp(term)}(?![\\p{L}\\p{N}_$])`, 'giu')
-    : new RegExp(escapeRegExp(term), 'gi')
+function rangesInRoot(root: HTMLElement, term: string, wholeWord: boolean): Range[] {
+  const nodes: FindNode[] = []
+  let text = ''
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+    const textNode = current as Text
+    nodes.push({ node: textNode, start: text.length })
+    text += textNode.data
+  }
+  if (text === '') return []
   const ranges: Range[] = []
-  for (const root of roots) {
-    const nodes: FindNode[] = []
-    let text = ''
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    for (let current = walker.nextNode(); current; current = walker.nextNode()) {
-      const textNode = current as Text
-      nodes.push({ node: textNode, start: text.length })
-      text += textNode.data
-    }
-    if (text === '') continue
-    for (const match of text.matchAll(pattern)) {
-      if (match.index === undefined) continue
-      const start = match.index
-      const end = start + match[0].length
-      if (end <= start) continue
-      const from = nodeAt(nodes, start)
-      const to = nodeAt(nodes, end)
-      if (!from || !to) continue
-      const range = document.createRange()
-      range.setStart(from.node, start - from.start)
-      range.setEnd(to.node, end - to.start)
-      ranges.push(range)
-    }
+  for (const match of matchOffsets(text, term, wholeWord)) {
+    const from = nodeAt(nodes, match.start)
+    const to = nodeAt(nodes, match.end)
+    if (!from || !to) continue
+    const range = document.createRange()
+    range.setStart(from.node, match.start - from.start)
+    range.setEnd(to.node, match.end - to.start)
+    ranges.push(range)
   }
   return ranges
+}
+
+function collectGroups(term: string, wholeWord: boolean): FindGroup[] {
+  const groups: FindGroup[] = []
+  const oldPane = document.querySelector<HTMLElement>('#diff-body .split-pane-old')
+  const newPane = document.querySelector<HTMLElement>('#diff-body .split-pane-new')
+  if (oldPane && newPane) {
+    const oldRows = Array.from(oldPane.children)
+    const newRows = Array.from(newPane.children)
+    const rows = Math.max(oldRows.length, newRows.length)
+    for (let index = 0; index < rows; index++) {
+      const oldSide = oldRows[index]?.querySelector<HTMLElement>('.side') ?? null
+      const newSide = newRows[index]?.querySelector<HTMLElement>('.side') ?? null
+      const oldRanges = oldSide ? rangesInRoot(oldSide, term, wholeWord) : []
+      const newRanges = newSide ? rangesInRoot(newSide, term, wholeWord) : []
+      const context =
+        oldSide !== null &&
+        newSide !== null &&
+        oldSide.textContent !== '' &&
+        newSide.textContent !== '' &&
+        !oldSide.classList.contains('del') &&
+        !newSide.classList.contains('add')
+      if (context) {
+        const pairs = Math.max(oldRanges.length, newRanges.length)
+        for (let pair = 0; pair < pairs; pair++) {
+          const ranges = [oldRanges[pair], newRanges[pair]].filter((range): range is Range => range !== undefined)
+          if (ranges.length > 0) groups.push({ ranges })
+        }
+        continue
+      }
+      for (const range of oldRanges) groups.push({ ranges: [range] })
+      for (const range of newRanges) groups.push({ ranges: [range] })
+    }
+    return groups
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('#diff-body .text')) {
+    for (const range of rangesInRoot(root, term, wholeWord)) groups.push({ ranges: [range] })
+  }
+  return groups
 }
 
 function paintFind(): void {
@@ -301,13 +327,14 @@ function paintFind(): void {
   }
   CSS.highlights.delete('diff-hit')
   CSS.highlights.delete('diff-hit-active')
-  if (diffFind && findRanges.length > 0) {
+  if (diffFind && findGroups.length > 0) {
     const all = new Highlight()
-    for (const range of findRanges) all.add(range)
+    for (const group of findGroups) for (const range of group.ranges) all.add(range)
     CSS.highlights.set('diff-hit', all)
-    const active = findRanges[diffFind.index]
+    const active = findGroups[diffFind.index]
     if (active) {
-      const current = new Highlight(active)
+      const current = new Highlight()
+      for (const range of active.ranges) current.add(range)
       current.priority = 1
       CSS.highlights.set('diff-hit-active', current)
     }
@@ -318,18 +345,18 @@ function paintFind(): void {
 function updateFindCount(): void {
   const count = document.querySelector<HTMLElement>('#diff-pane [data-search-count]')
   if (!count) return
-  count.textContent = diffFind === null ? '' : findRanges.length === 0 ? '0/0' : `${diffFind.index + 1}/${findRanges.length}`
+  count.textContent = diffFind === null ? '' : findGroups.length === 0 ? '0/0' : `${diffFind.index + 1}/${findGroups.length}`
 }
 
 function rebuildFind(): void {
-  findRanges = diffFind ? findTextRanges(diffFind.term, diffFind.kind === 'word') : []
-  if (diffFind && findRanges.length > 0) diffFind.index = Math.min(diffFind.index, findRanges.length - 1)
+  findGroups = diffFind ? collectGroups(diffFind.term, diffFind.kind === 'word') : []
+  if (diffFind && findGroups.length > 0) diffFind.index = Math.min(diffFind.index, findGroups.length - 1)
   paintFind()
 }
 
 function scrollToFind(): void {
-  if (!diffFind || findRanges.length === 0) return
-  findRanges[diffFind.index]?.startContainer.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  if (!diffFind || findGroups.length === 0) return
+  findGroups[diffFind.index]?.ranges[0]?.startContainer.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' })
 }
 
 function setFind(term: string): void {
@@ -339,15 +366,15 @@ function setFind(term: string): void {
 }
 
 function stepFind(delta: number): void {
-  if (!diffFind || findRanges.length === 0) return
-  diffFind.index = (diffFind.index + delta + findRanges.length) % findRanges.length
+  if (!diffFind || findGroups.length === 0) return
+  diffFind.index = (diffFind.index + delta + findGroups.length) % findGroups.length
   paintFind()
   scrollToFind()
 }
 
 function clearFind(): void {
   diffFind = null
-  findRanges = []
+  findGroups = []
   const input = findInput()
   if (input) input.value = ''
   paintFind()
@@ -358,18 +385,18 @@ function markWordFromSelection(): void {
   if (!selection || selection.rangeCount === 0) return
   const term = selection.toString().trim()
   if (term === '') return
-  const ranges = findTextRanges(term, true)
-  if (ranges.length === 0) return
+  const groups = collectGroups(term, true)
+  if (groups.length === 0) return
   const selected = selection.getRangeAt(0)
   let index = 0
-  for (let current = 0; current < ranges.length; current++) {
-    if (ranges[current].intersectsNode(selected.startContainer) && ranges[current].intersectsNode(selected.endContainer)) {
+  for (let current = 0; current < groups.length; current++) {
+    if (groups[current].ranges.some((range) => range.intersectsNode(selected.startContainer))) {
       index = current
       break
     }
   }
   diffFind = { kind: 'word', term, index }
-  findRanges = ranges
+  findGroups = groups
   window.setTimeout(() => window.getSelection()?.removeAllRanges(), 0)
   const input = findInput()
   if (input) input.value = ''
@@ -392,13 +419,13 @@ function paintDiff(): void {
     document.querySelector('.app')?.classList.remove('diff-open')
     paintedDiffKey = ''
     diffFind = null
-    findRanges = []
+    findGroups = []
     paintFind()
     return
   }
   if (!same) {
     diffFind = null
-    findRanges = []
+    findGroups = []
   }
   document.querySelector('.app')?.classList.add('diff-open')
   host.innerHTML = diffPaneHtml({
