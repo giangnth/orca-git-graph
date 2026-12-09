@@ -370,6 +370,7 @@ function markWordFromSelection(): void {
   }
   diffFind = { kind: 'word', term, index }
   findRanges = ranges
+  window.setTimeout(() => window.getSelection()?.removeAllRanges(), 0)
   const input = findInput()
   if (input) input.value = ''
   paintFind()

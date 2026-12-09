@@ -349,8 +349,8 @@ svg.lanes { display: block; overflow: hidden; }
 }
 .split-pane .side { min-height: 1.5em; }
 .split-pane > .dl-hunk { width: max-content; min-width: 100%; }
-::highlight(diff-hit) { background-color: color-mix(in srgb, var(--orca-accent) 32%, transparent); }
-::highlight(diff-hit-active) { background-color: color-mix(in srgb, var(--orca-accent) 65%, transparent); color: var(--orca-accent-foreground); }
+::highlight(diff-hit) { background-color: rgba(255, 193, 7, 0.4); }
+::highlight(diff-hit-active) { background-color: #ff7a00; color: #1a0e00; text-decoration: underline; }
 .side-old.del, .dl-inline.del { background: color-mix(in srgb, var(--del) 12%, transparent); }
 .side-new.add, .dl-inline.add { background: color-mix(in srgb, var(--add) 12%, transparent); }
 .side-old.del .intra, .dl-inline.del .intra { background: color-mix(in srgb, var(--del) 30%, transparent); border-radius: 2px; }
