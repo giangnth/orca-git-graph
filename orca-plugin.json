@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "worktree-graph",
   "name": "Worktree Graph",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Shows a repository's git worktrees on a commit graph, in an editor tab.",
   "icon": "icon.png",
   "engines": {

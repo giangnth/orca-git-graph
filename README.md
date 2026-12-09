@@ -1,6 +1,6 @@
 # Worktree Graph
 
-> updated: 2026-12-09 · repo at `3b43a89` · ⚠️ not re-checked against source
+> updated: 2026-12-09 · repo at `d1fef4c` · ⚠️ not re-checked against source
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/giangnth/orca-git-graph/actions/workflows/ci.yml/badge.svg)](https://github.com/giangnth/orca-git-graph/actions/workflows/ci.yml)
@@ -15,7 +15,7 @@ Worktree Graph shows a repository's git worktrees on a commit graph, in an Orca 
 
 ## Status
 
-Version 0.1.1. The Graph tab, the 10-second refresh, and the hidden-tab pause were checked in Orca 1.4.298. The diff pane was checked in a browser harness, not yet inside Orca. The plugin installs as a development plugin. It is not in the Orca catalog and has no published release.
+Version 0.1.2. The Graph tab, the 10-second refresh, and the hidden-tab pause were checked in Orca 1.4.298. The diff pane was checked in a browser harness, not yet inside Orca. The plugin installs as a development plugin. It is not in the Orca catalog and has no published release.
 
 ## Features
 
