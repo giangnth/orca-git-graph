@@ -314,6 +314,11 @@ svg.lanes { display: block; overflow: hidden; }
   overflow-x: auto;
   overflow-y: hidden;
 }
+.diff-grid-split > .dl-hunk {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .dl-split .side-old + .gutter { border-left: 1px solid var(--orca-border); }
 .side-old.del, .dl-inline.del { background: color-mix(in srgb, var(--del) 12%, transparent); }
 .side-new.add, .dl-inline.add { background: color-mix(in srgb, var(--add) 12%, transparent); }
