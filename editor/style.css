@@ -277,6 +277,14 @@ svg.lanes { display: block; overflow: hidden; }
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
   font: 12px var(--orca-font-mono, ui-monospace, monospace);
 }
+.diff-search {
+  flex: 0 1 160px; min-width: 72px; height: 22px; padding: 0 6px;
+  border: 1px solid var(--orca-input); border-radius: var(--orca-radius);
+  background: var(--orca-background); color: var(--orca-foreground);
+  font: 12px var(--orca-font-mono, ui-monospace, monospace);
+}
+.diff-search:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 1px; }
+.diff-search-count { flex: none; min-width: 4ch; color: var(--orca-muted-foreground); font-size: 11px; }
 .diff-btn { padding: 1px 8px; }
 .seg { display: inline-flex; flex: none; border: 1px solid var(--orca-input); border-radius: var(--orca-radius); overflow: hidden; }
 .seg-btn { border: 0; background: transparent; padding: 2px 8px; cursor: pointer; }
@@ -290,6 +298,17 @@ svg.lanes { display: block; overflow: hidden; }
   font: 12px/1.5 var(--orca-font-mono, ui-monospace, monospace);
   background: var(--orca-background);
 }
+.diff-body, .split-pane { scrollbar-gutter: stable; }
+.diff-body::-webkit-scrollbar, .split-pane::-webkit-scrollbar { width: 10px; height: 10px; }
+.diff-body::-webkit-scrollbar-track, .split-pane::-webkit-scrollbar-track { background: transparent; }
+.diff-body::-webkit-scrollbar-thumb, .split-pane::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--orca-foreground) 45%, transparent);
+  border-radius: 5px;
+}
+.diff-body::-webkit-scrollbar-thumb:hover, .split-pane::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--orca-foreground) 65%, transparent);
+}
+.diff-body::-webkit-scrollbar-corner, .split-pane::-webkit-scrollbar-corner { background: transparent; }
 .dl { display: grid; align-items: start; white-space: pre; min-width: max-content; }
 .diff-body:has(> .diff-grid-split) { display: flex; overflow: hidden; }
 .diff-grid-split {
@@ -330,6 +349,8 @@ svg.lanes { display: block; overflow: hidden; }
 }
 .split-pane .side { min-height: 1.5em; }
 .split-pane > .dl-hunk { width: max-content; min-width: 100%; }
+::highlight(diff-hit) { background-color: color-mix(in srgb, var(--orca-accent) 32%, transparent); }
+::highlight(diff-hit-active) { background-color: color-mix(in srgb, var(--orca-accent) 65%, transparent); color: var(--orca-accent-foreground); }
 .side-old.del, .dl-inline.del { background: color-mix(in srgb, var(--del) 12%, transparent); }
 .side-new.add, .dl-inline.add { background: color-mix(in srgb, var(--add) 12%, transparent); }
 .side-old.del .intra, .dl-inline.del .intra { background: color-mix(in srgb, var(--del) 30%, transparent); border-radius: 2px; }

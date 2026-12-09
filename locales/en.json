@@ -63,6 +63,8 @@
   "diff.modeGroup": "Diff layout",
   "diff.scopeGroup": "Diff scope",
   "diff.open": "Open in Orca",
+  "diff.search": "Search in the diff",
+  "diff.searchPlaceholder": "Search the diff",
   "diff.collapsed": "Showing changes only: the file is too large for the whole-file view.",
   "diff.binary": "Binary or special file: no text diff.",
   "diff.noChange": "No content change.",

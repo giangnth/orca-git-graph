@@ -63,6 +63,8 @@
   "diff.modeGroup": "Kiểu hiển thị diff",
   "diff.scopeGroup": "Phạm vi diff",
   "diff.open": "Mở trong Orca",
+  "diff.search": "Tìm trong diff",
+  "diff.searchPlaceholder": "Tìm trong diff",
   "diff.collapsed": "Chỉ hiển thị phần thay đổi: file quá lớn để xem toàn bộ.",
   "diff.binary": "File nhị phân hoặc đặc biệt: không có diff dạng chữ.",
   "diff.noChange": "Không có thay đổi nội dung.",

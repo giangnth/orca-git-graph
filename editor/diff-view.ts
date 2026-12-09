@@ -64,7 +64,10 @@ export function renderDiffPane(view: DiffPaneView): string {
   const canOpen = view.state.state === 'ready' && view.state.diff.openable
 
   return (
-    `<div class="diff-bar"><span class="diff-title" title="${esc(title)}">${label}</span><span class="spacer"></span>` +
+    `<div class="diff-bar"><span class="diff-title" title="${esc(title)}">${label}</span>` +
+    `<input class="diff-search" data-search-input type="search" placeholder="${esc(t('diff.searchPlaceholder'))}" aria-label="${esc(t('diff.search'))}" autocomplete="off" spellcheck="false">` +
+    `<span class="diff-search-count" data-search-count aria-live="polite"></span>` +
+    `<span class="spacer"></span>` +
     `<button class="btn diff-btn" data-diff="prev" title="${esc(t('diff.previous'))}" aria-label="${esc(t('diff.previous'))}"` +
     `${view.block <= 0 || view.blockCount === 0 ? ' disabled' : ''}>↑</button>` +
     `<button class="btn diff-btn" data-diff="next" title="${esc(t('diff.next'))}" aria-label="${esc(t('diff.next'))}"` +

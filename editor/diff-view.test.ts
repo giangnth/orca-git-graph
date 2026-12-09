@@ -204,6 +204,15 @@ describe('the toolbar', () => {
     assert.equal(html.includes('old.txt'), true)
     assert.equal(html.includes('new.txt'), true)
   })
+
+  test('offers a search box and a match count', () => {
+    const html = renderDiffPane(view())
+    const input = html.match(/<input[^>]*data-search-input[^>]*>/)?.[0] ?? ''
+    assert.equal(input.includes('type="search"'), true)
+    assert.equal(input.includes('placeholder="'), true)
+    assert.equal(input.includes('aria-label="'), true)
+    assert.equal(html.includes('data-search-count'), true)
+  })
 })
 
 describe('escaping', () => {

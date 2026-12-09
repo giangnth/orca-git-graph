@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Search in the diff view, with a match count and previous/next navigation, and a double-click on a word marks every occurrence while the clicked one stays brighter.
+
+### Changed
+
+- The diff pane's scrollbars are wider and higher-contrast, so they stay visible.
+
 ## [0.1.2] - 2026-12-09
 
 ### Added

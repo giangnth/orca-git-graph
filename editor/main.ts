@@ -59,6 +59,10 @@ let diffToken = 0
 let tickInFlight = false
 let diffScroll = { graph: 0, refs: 0 }
 let paintedDiffKey = ''
+type DiffFind = { kind: 'find' | 'word'; term: string; index: number }
+let diffFind: DiffFind | null = null
+let findRanges: Range[] = []
+let findTimer = 0
 const detailCache = new Map<string, CommitDetail>()
 const diffCache = new Map<string, FileDiff>()
 
@@ -236,17 +240,164 @@ function applyDiffScroll(body: HTMLElement, at: DiffPaneScroll): void {
   }
 }
 
+function findInput(): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>('#diff-pane [data-search-input]')
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+type FindNode = { node: Text; start: number }
+
+function nodeAt(nodes: FindNode[], offset: number): FindNode | null {
+  let found: FindNode | null = null
+  for (const item of nodes) {
+    if (item.start > offset) break
+    found = item
+  }
+  if (!found || offset > found.start + found.node.data.length) return null
+  return found
+}
+
+function findTextRanges(term: string, wholeWord: boolean): Range[] {
+  const roots = document.querySelectorAll<HTMLElement>('#diff-body .split-pane .side, #diff-body .text')
+  if (roots.length === 0) return []
+  const pattern = wholeWord
+    ? new RegExp(`(?<![\\p{L}\\p{N}_$])${escapeRegExp(term)}(?![\\p{L}\\p{N}_$])`, 'giu')
+    : new RegExp(escapeRegExp(term), 'gi')
+  const ranges: Range[] = []
+  for (const root of roots) {
+    const nodes: FindNode[] = []
+    let text = ''
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+      const textNode = current as Text
+      nodes.push({ node: textNode, start: text.length })
+      text += textNode.data
+    }
+    if (text === '') continue
+    for (const match of text.matchAll(pattern)) {
+      if (match.index === undefined) continue
+      const start = match.index
+      const end = start + match[0].length
+      if (end <= start) continue
+      const from = nodeAt(nodes, start)
+      const to = nodeAt(nodes, end)
+      if (!from || !to) continue
+      const range = document.createRange()
+      range.setStart(from.node, start - from.start)
+      range.setEnd(to.node, end - to.start)
+      ranges.push(range)
+    }
+  }
+  return ranges
+}
+
+function paintFind(): void {
+  if (typeof CSS === 'undefined' || !CSS.highlights) {
+    updateFindCount()
+    return
+  }
+  CSS.highlights.delete('diff-hit')
+  CSS.highlights.delete('diff-hit-active')
+  if (diffFind && findRanges.length > 0) {
+    const all = new Highlight()
+    for (const range of findRanges) all.add(range)
+    CSS.highlights.set('diff-hit', all)
+    const active = findRanges[diffFind.index]
+    if (active) {
+      const current = new Highlight(active)
+      current.priority = 1
+      CSS.highlights.set('diff-hit-active', current)
+    }
+  }
+  updateFindCount()
+}
+
+function updateFindCount(): void {
+  const count = document.querySelector<HTMLElement>('#diff-pane [data-search-count]')
+  if (!count) return
+  count.textContent = diffFind === null ? '' : findRanges.length === 0 ? '0/0' : `${diffFind.index + 1}/${findRanges.length}`
+}
+
+function rebuildFind(): void {
+  findRanges = diffFind ? findTextRanges(diffFind.term, diffFind.kind === 'word') : []
+  if (diffFind && findRanges.length > 0) diffFind.index = Math.min(diffFind.index, findRanges.length - 1)
+  paintFind()
+}
+
+function scrollToFind(): void {
+  if (!diffFind || findRanges.length === 0) return
+  findRanges[diffFind.index]?.startContainer.parentElement?.scrollIntoView({ block: 'center', inline: 'nearest' })
+}
+
+function setFind(term: string): void {
+  diffFind = term === '' ? null : { kind: 'find', term, index: 0 }
+  rebuildFind()
+  scrollToFind()
+}
+
+function stepFind(delta: number): void {
+  if (!diffFind || findRanges.length === 0) return
+  diffFind.index = (diffFind.index + delta + findRanges.length) % findRanges.length
+  paintFind()
+  scrollToFind()
+}
+
+function clearFind(): void {
+  diffFind = null
+  findRanges = []
+  const input = findInput()
+  if (input) input.value = ''
+  paintFind()
+}
+
+function markWordFromSelection(): void {
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0) return
+  const term = selection.toString().trim()
+  if (term === '') return
+  const ranges = findTextRanges(term, true)
+  if (ranges.length === 0) return
+  const selected = selection.getRangeAt(0)
+  let index = 0
+  for (let current = 0; current < ranges.length; current++) {
+    if (ranges[current].intersectsNode(selected.startContainer) && ranges[current].intersectsNode(selected.endContainer)) {
+      index = current
+      break
+    }
+  }
+  diffFind = { kind: 'word', term, index }
+  findRanges = ranges
+  const input = findInput()
+  if (input) input.value = ''
+  paintFind()
+  scrollToFind()
+}
+
 function paintDiff(): void {
   const host = $('diff-pane')
   const pane = state.diffPane
   const body = document.getElementById('diff-body')
   const key = pane ? diffPaneKey(pane) : ''
-  const at = body && key !== '' && paintedDiffKey === key ? readDiffScroll(body) : { top: 0, left: 0 }
+  const same = key !== '' && paintedDiffKey === key
+  const at = body && same ? readDiffScroll(body) : { top: 0, left: 0 }
+  const input = findInput()
+  const searchFocused = input !== null && document.activeElement === input
+  const caret = input ? { start: input.selectionStart ?? 0, end: input.selectionEnd ?? 0 } : null
   if (!pane) {
     host.innerHTML = ''
     document.querySelector('.app')?.classList.remove('diff-open')
     paintedDiffKey = ''
+    diffFind = null
+    findRanges = []
+    paintFind()
     return
+  }
+  if (!same) {
+    diffFind = null
+    findRanges = []
   }
   document.querySelector('.app')?.classList.add('diff-open')
   host.innerHTML = diffPaneHtml({
@@ -261,6 +412,16 @@ function paintDiff(): void {
   })
   const next = document.getElementById('diff-body')
   if (next) applyDiffScroll(next, at)
+  const nextInput = findInput()
+  if (nextInput) {
+    nextInput.value = diffFind?.kind === 'find' ? diffFind.term : ''
+    if (searchFocused && caret) {
+      nextInput.focus({ preventScroll: true })
+      nextInput.setSelectionRange(caret.start, caret.end)
+    }
+  }
+  if (diffFind) rebuildFind()
+  else paintFind()
   paintedDiffKey = key
 }
 
@@ -620,8 +781,36 @@ function wire(): void {
     else if (control.hasAttribute('data-open-file')) void openViewedFile()
   })
 
+  $('diff-pane').addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement
+    if (!input.hasAttribute('data-search-input')) return
+    window.clearTimeout(findTimer)
+    findTimer = window.setTimeout(() => setFind(input.value), 120)
+  })
+  $('diff-pane').addEventListener('keydown', (event) => {
+    const input = event.target as HTMLInputElement
+    if (!input.hasAttribute('data-search-input')) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      window.clearTimeout(findTimer)
+      clearFind()
+      return
+    }
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    event.stopPropagation()
+    window.clearTimeout(findTimer)
+    if (!diffFind || diffFind.kind !== 'find' || diffFind.term !== input.value) setFind(input.value)
+    else stepFind(event.shiftKey ? -1 : 1)
+  })
+  $('diff-pane').addEventListener('dblclick', (event) => {
+    if (!(event.target as HTMLElement).closest('#diff-body')) return
+    markWordFromSelection()
+  })
+
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !state.diffPane) return
+    if (event.key !== 'Escape' || event.defaultPrevented || !state.diffPane) return
     event.preventDefault()
     closeDiff()
   })
