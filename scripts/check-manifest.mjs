@@ -63,6 +63,8 @@ if (plugin) {
 const manifest = JSON.parse(readFileSync(join(dir, 'orca-plugin.json'), 'utf8'))
 const commandIds = (manifest.contributes?.commands ?? []).map((c) => c.id)
 expect(commandIds.includes(COMMAND_ID), `orca-plugin.json has no command ${COMMAND_ID} (has [${commandIds}])`)
+const statusBarItems = manifest.contributes?.statusBarItems ?? []
+expect(statusBarItems.some((item) => item.command === COMMAND_ID), `orca-plugin.json has no status bar item for ${COMMAND_ID}`)
 
 if (failures.length > 0) {
   console.error(`check-manifest: ${failures.length} check(s) failed in ${dir}`)

@@ -54,7 +54,7 @@ npm run e2e
 - `npm run typecheck` checks `src`, `editor`, `test`, and `scripts`, tests included.
 - `orca plugin validate . --json` validates `orca-plugin.json`.
 - `orca plugin test . --json` runs the unit tests with `node:test`.
-- `node scripts/check-manifest.mjs` checks what Orca shows for the plugin: its commands, keybinding, capabilities, and sentinel file.
+- `node scripts/check-manifest.mjs` checks what Orca shows for the plugin: its commands, keybinding, status bar item, capabilities, and sentinel file.
 - `npm run e2e` runs the real worker on a temporary git repository, with no Orca process.
 
 GitHub Actions runs only the `npm run e2e` gate. The Orca CLI and the generated `.orca/types` are not available on the runners, so run the other five gates on your machine before you open a pull request.

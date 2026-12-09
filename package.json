@@ -1,6 +1,6 @@
 {
   "name": "worktree-graph",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Shows a repository's git worktrees on a commit graph, in an editor tab.",
   "license": "MIT",

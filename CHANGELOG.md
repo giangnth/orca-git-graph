@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Added
+
+- A Worktree Graph status bar button that opens the Graph tab in the focused worktree.
+- A plugin icon, used in the plugin list and on the Graph tab.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
