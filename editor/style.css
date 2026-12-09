@@ -293,7 +293,7 @@ svg.lanes { display: block; overflow: hidden; }
 .dl { display: grid; align-items: start; white-space: pre; min-width: max-content; }
 .diff-grid-split {
   display: grid;
-  min-width: max-content;
+  min-width: 0;
   grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
 }
 .diff-grid-split > .dl-split { display: contents; }
@@ -309,6 +309,11 @@ svg.lanes { display: block; overflow: hidden; }
   color: var(--orca-muted-foreground); background: var(--orca-card);
 }
 .side, .text { padding: 0 8px; overflow: hidden; }
+.diff-grid-split .side {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
 .dl-split .side-old + .gutter { border-left: 1px solid var(--orca-border); }
 .side-old.del, .dl-inline.del { background: color-mix(in srgb, var(--del) 12%, transparent); }
 .side-new.add, .dl-inline.add { background: color-mix(in srgb, var(--add) 12%, transparent); }
