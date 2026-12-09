@@ -1,0 +1,32 @@
+{
+  "name": "worktree-graph",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shows a repository's git worktrees on a commit graph, in an editor tab.",
+  "license": "MIT",
+  "author": "giangnth",
+  "repository": "git+https://github.com/giangnth/orca-git-graph.git",
+  "homepage": "https://github.com/giangnth/orca-git-graph#readme",
+  "bugs": {
+    "url": "https://github.com/giangnth/orca-git-graph/issues"
+  },
+  "keywords": [
+    "orca",
+    "orca-plugin",
+    "git",
+    "worktree",
+    "commit-graph",
+    "diff"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "typecheck": "node node_modules/typescript/bin/tsc -p .",
+    "e2e": "node scripts/e2e.mjs"
+  }
+}

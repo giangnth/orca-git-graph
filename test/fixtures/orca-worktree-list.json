@@ -1,0 +1,177 @@
+{
+  "_source": "Hand-built. Field names and value types follow the output of `orca worktree list --json` read on 2026-12-08, top level { id, ok, result: { worktrees, hostScope, totalCount, truncated }, _meta }. Every value (ids, paths, branches, names, project id, timestamps) is made up. {{main}}, {{feature}} and {{child}} stand for the paths of the temp repo a test builds; the test replaces them before parsing.",
+  "id": "22222222-2222-4222-8222-222222222222",
+  "ok": true,
+  "result": {
+    "worktrees": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111::{{main}}",
+        "identity": {
+          "key": "wt2:local:00000000-0000-4000-8000-000000000001",
+          "executionHostId": "local",
+          "instanceId": "00000000-0000-4000-8000-000000000001"
+        },
+        "instanceId": "00000000-0000-4000-8000-000000000001",
+        "repoId": "11111111-1111-4111-8111-111111111111",
+        "projectId": "git:example.invalid/team/sample-repo",
+        "hostId": "local",
+        "projectHostSetupId": "11111111-1111-4111-8111-111111111111",
+        "path": "{{main}}",
+        "head": "1111111111111111111111111111111111111111",
+        "branch": "refs/heads/main",
+        "isBare": false,
+        "isMainWorktree": true,
+        "displayName": "sample-main",
+        "displayNameMode": "automatic",
+        "comment": "",
+        "linkedIssue": null,
+        "linkedPR": null,
+        "linkedLinearIssue": null,
+        "linkedLinearIssueWorkspaceId": null,
+        "linkedLinearIssueOrganizationUrlKey": null,
+        "linkedGitLabMR": null,
+        "linkedGitLabIssue": null,
+        "linkedBitbucketPR": null,
+        "linkedAzureDevOpsPR": null,
+        "linkedGiteaPR": null,
+        "linkedWorkItem": null,
+        "linkedTaskSourceContext": null,
+        "isArchived": false,
+        "isUnread": false,
+        "isPinned": false,
+        "sortOrder": 1700000000001,
+        "manualOrder": 1700000000101,
+        "lastActivityAt": 1700000000201,
+        "workspaceStatus": "in-progress",
+        "parentWorktreeId": null,
+        "childWorktreeIds": [
+          "11111111-1111-4111-8111-111111111111::{{feature}}"
+        ],
+        "lineage": null,
+        "git": {
+          "path": "{{main}}",
+          "head": "1111111111111111111111111111111111111111",
+          "branch": "refs/heads/main",
+          "isBare": false,
+          "isMainWorktree": true
+        },
+        "linkedItems": []
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111111::{{feature}}",
+        "identity": {
+          "key": "wt2:local:00000000-0000-4000-8000-000000000002",
+          "executionHostId": "local",
+          "instanceId": "00000000-0000-4000-8000-000000000002"
+        },
+        "instanceId": "00000000-0000-4000-8000-000000000002",
+        "repoId": "11111111-1111-4111-8111-111111111111",
+        "projectId": "git:example.invalid/team/sample-repo",
+        "hostId": "local",
+        "projectHostSetupId": "11111111-1111-4111-8111-111111111111",
+        "path": "{{feature}}",
+        "head": "2222222222222222222222222222222222222222",
+        "branch": "refs/heads/feature-a",
+        "isBare": false,
+        "isMainWorktree": false,
+        "displayName": "Sample feature",
+        "displayNameMode": "automatic",
+        "comment": "",
+        "linkedIssue": null,
+        "linkedPR": null,
+        "linkedLinearIssue": null,
+        "linkedLinearIssueWorkspaceId": null,
+        "linkedLinearIssueOrganizationUrlKey": null,
+        "linkedGitLabMR": null,
+        "linkedGitLabIssue": null,
+        "linkedBitbucketPR": null,
+        "linkedAzureDevOpsPR": null,
+        "linkedGiteaPR": null,
+        "linkedWorkItem": null,
+        "linkedTaskSourceContext": null,
+        "isArchived": false,
+        "isUnread": false,
+        "isPinned": false,
+        "sortOrder": 1700000000002,
+        "manualOrder": 1700000000102,
+        "lastActivityAt": 1700000000202,
+        "workspaceStatus": "todo",
+        "parentWorktreeId": "11111111-1111-4111-8111-111111111111::{{main}}",
+        "childWorktreeIds": [
+          "11111111-1111-4111-8111-111111111111::{{child}}"
+        ],
+        "lineage": null,
+        "git": {
+          "path": "{{feature}}",
+          "head": "2222222222222222222222222222222222222222",
+          "branch": "refs/heads/feature-a",
+          "isBare": false,
+          "isMainWorktree": false
+        },
+        "linkedItems": []
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111111::{{child}}",
+        "identity": {
+          "key": "wt2:local:00000000-0000-4000-8000-000000000003",
+          "executionHostId": "local",
+          "instanceId": "00000000-0000-4000-8000-000000000003"
+        },
+        "instanceId": "00000000-0000-4000-8000-000000000003",
+        "repoId": "11111111-1111-4111-8111-111111111111",
+        "projectId": "git:example.invalid/team/sample-repo",
+        "hostId": "local",
+        "projectHostSetupId": "11111111-1111-4111-8111-111111111111",
+        "path": "{{child}}",
+        "head": "3333333333333333333333333333333333333333",
+        "branch": "refs/heads/feature-a-child",
+        "isBare": false,
+        "isMainWorktree": false,
+        "displayName": "Sample child",
+        "displayNameMode": "automatic",
+        "comment": "",
+        "linkedIssue": null,
+        "linkedPR": null,
+        "linkedLinearIssue": null,
+        "linkedLinearIssueWorkspaceId": null,
+        "linkedLinearIssueOrganizationUrlKey": null,
+        "linkedGitLabMR": null,
+        "linkedGitLabIssue": null,
+        "linkedBitbucketPR": null,
+        "linkedAzureDevOpsPR": null,
+        "linkedGiteaPR": null,
+        "linkedWorkItem": null,
+        "linkedTaskSourceContext": null,
+        "isArchived": false,
+        "isUnread": false,
+        "isPinned": false,
+        "sortOrder": 1700000000003,
+        "manualOrder": 1700000000103,
+        "lastActivityAt": 1700000000203,
+        "workspaceStatus": "completed",
+        "parentWorktreeId": "11111111-1111-4111-8111-111111111111::{{feature}}",
+        "childWorktreeIds": [],
+        "lineage": null,
+        "git": {
+          "path": "{{child}}",
+          "head": "3333333333333333333333333333333333333333",
+          "branch": "refs/heads/feature-a-child",
+          "isBare": false,
+          "isMainWorktree": false
+        },
+        "linkedItems": []
+      }
+    ],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": []
+    },
+    "totalCount": 3,
+    "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "33333333-3333-4333-8333-333333333333"
+  }
+}

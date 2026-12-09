@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 2,
+  "id": "worktree-graph",
+  "name": "Worktree Graph",
+  "version": "0.1.0",
+  "description": "Shows a repository's git worktrees on a commit graph, in an editor tab.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "notifications:show" }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "worktree-graph.open",
+        "title": "Worktree Graph: Open",
+        "when": "workspace"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "worktree-graph.open",
+        "key": "Mod+Alt+G",
+        "when": "workspace"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "graph",
+        "title": "Worktree Graph",
+        "filenames": [".orca-graph"],
+        "entry": "editor/main.ts",
+        "priority": "default",
+        "frame": "any"
+      }
+    ]
+  }
+}

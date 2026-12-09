@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # GitHub runners have no Orca CLI and no generated .orca/types, so the gates that need them
+      # (orca plugin types/validate/test, npm run typecheck, scripts/check-manifest.mjs) run on a
+      # development machine. CONTRIBUTING.md lists all six gates.
+      - run: npm ci
+      - run: npm run e2e
