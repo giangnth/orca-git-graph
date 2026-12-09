@@ -36,10 +36,19 @@
         "id": "graph",
         "title": "Worktree Graph",
         "icon": "icon.png",
+        "extensions": [".orca-graph"],
         "filenames": [".orca-graph"],
         "entry": "editor/main.ts",
         "priority": "default",
         "frame": "any"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "worktree-graph",
+        "title": "Worktree Graph",
+        "extension": ".orca-graph",
+        "icon": "icon.png"
       }
     ],
     "statusBarItems": [

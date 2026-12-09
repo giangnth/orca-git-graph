@@ -57,7 +57,7 @@ if (plugin) {
   )
   expect(hasContribution('commands', COMMAND_TITLE), `no command titled "${COMMAND_TITLE}"`)
   expect(hasContribution('keybindings', KEY, COMMAND_ID), `no keybinding ${KEY} for ${COMMAND_ID}`)
-  expect(hasContribution('customEditors', 'Worktree Graph', SENTINEL), `no custom editor for ${SENTINEL}`)
+  expect(hasContribution('customEditors', 'Worktree Graph'), 'no custom editor titled "Worktree Graph"')
 }
 
 const manifest = JSON.parse(readFileSync(join(dir, 'orca-plugin.json'), 'utf8'))
@@ -65,6 +65,13 @@ const commandIds = (manifest.contributes?.commands ?? []).map((c) => c.id)
 expect(commandIds.includes(COMMAND_ID), `orca-plugin.json has no command ${COMMAND_ID} (has [${commandIds}])`)
 const statusBarItems = manifest.contributes?.statusBarItems ?? []
 expect(statusBarItems.some((item) => item.command === COMMAND_ID), `orca-plugin.json has no status bar item for ${COMMAND_ID}`)
+const newFiles = manifest.contributes?.newFiles ?? []
+expect(newFiles.some((item) => item.extension === SENTINEL), `orca-plugin.json has no new file for ${SENTINEL}`)
+const customEditors = manifest.contributes?.customEditors ?? []
+expect(
+  customEditors.some((editor) => [...(editor.filenames ?? []), ...(editor.extensions ?? [])].includes(SENTINEL)),
+  `orca-plugin.json has no custom editor for ${SENTINEL}`
+)
 
 if (failures.length > 0) {
   console.error(`check-manifest: ${failures.length} check(s) failed in ${dir}`)
