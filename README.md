@@ -1,6 +1,6 @@
 # Worktree Graph
 
-> updated: 2026-12-09 · repo at `7c30893` · ⚠️ not re-checked against source
+> updated: 2026-12-09 · repo at `3b43a89` · ⚠️ not re-checked against source
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/giangnth/orca-git-graph/actions/workflows/ci.yml/badge.svg)](https://github.com/giangnth/orca-git-graph/actions/workflows/ci.yml)
