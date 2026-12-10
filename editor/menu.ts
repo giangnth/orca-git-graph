@@ -1,12 +1,22 @@
 import type { DiscardEffect, PushBlock, PushFailure, PushTargetsAnswer } from '../src/protocol.ts'
 import { isConflictCode } from '../src/protocol.ts'
 import { t } from './i18n.ts'
+import { shortSha } from './logic.ts'
 
 export type PushMenuState =
   | { kind: 'checking' }
   | { kind: 'ready'; branch: string; target: string }
   | { kind: 'blocked'; reason: PushBlock }
   | { kind: 'pushing'; target: string | null }
+
+export type MenuEntry =
+  | { kind: 'item'; label: string; hint: string | null; disabled: boolean; run: (() => void) | null }
+  | { kind: 'separator' }
+
+export type CommitMenuActions = {
+  push: (sha: string, branch: string, target: string) => void
+  copy: (sha: string) => void
+}
 
 /** What the commit row's item shows: checking, a target, a block reason, or a push already running. */
 export function pushMenuState(pushing: { sha: string; target: string | null } | null, targets: PushTargetsAnswer | null): PushMenuState {
@@ -31,6 +41,50 @@ export function pushBlockedText(reason: PushBlock): string {
     case 'needs-force':
       return t('menu.push.blocked.needs-force')
   }
+}
+
+function pushItem(
+  sha: string,
+  pushing: { sha: string; target: string | null } | null,
+  targets: PushTargetsAnswer | null,
+  errorHint: string | null,
+  actions: CommitMenuActions
+): MenuEntry {
+  const pending = pushMenuState(pushing, targets)
+  const label = t('menu.push')
+  if (pending.kind === 'pushing') {
+    return {
+      kind: 'item',
+      label,
+      hint: t('menu.pushing', { sha: shortSha(pushing?.sha ?? sha), target: pending.target ?? '' }),
+      disabled: true,
+      run: null
+    }
+  }
+  if (pending.kind === 'checking') return { kind: 'item', label, hint: errorHint ?? t('menu.checking'), disabled: true, run: null }
+  if (pending.kind === 'blocked') return { kind: 'item', label, hint: pushBlockedText(pending.reason), disabled: true, run: null }
+  return {
+    kind: 'item',
+    label,
+    hint: t('menu.push.target', { target: pending.target }),
+    disabled: false,
+    run: () => actions.push(sha, pending.branch, pending.target)
+  }
+}
+
+/** The commit row's menu: push (with its current state), a separator, then an always-enabled copy. */
+export function commitMenuEntries(
+  sha: string,
+  pushing: { sha: string; target: string | null } | null,
+  targets: PushTargetsAnswer | null,
+  errorHint: string | null,
+  actions: CommitMenuActions
+): MenuEntry[] {
+  return [
+    pushItem(sha, pushing, targets, errorHint, actions),
+    { kind: 'separator' },
+    { kind: 'item', label: t('menu.copySha'), hint: null, disabled: false, run: () => actions.copy(sha) }
+  ]
 }
 
 export function pushFailureText(reason: PushFailure, message: string | null): string {

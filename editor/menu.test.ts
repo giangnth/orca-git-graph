@@ -1,8 +1,60 @@
 import { assert, describe, test } from 'orca/testing'
-import { discardBlockedReason, discardConfirm, pushMenuState } from './menu.ts'
+import type { PushTargetsAnswer } from '../src/protocol.ts'
+import { commitMenuEntries, discardBlockedReason, discardConfirm, pushMenuState, type MenuEntry } from './menu.ts'
 
 const SHA = 'a'.repeat(40)
 const TARGET = { branch: 'main', remote: 'origin', remoteRef: 'refs/heads/main', label: 'origin/main' }
+const item = (entry: MenuEntry): Extract<MenuEntry, { kind: 'item' }> => {
+  assert.equal(entry.kind, 'item')
+  return entry as Extract<MenuEntry, { kind: 'item' }>
+}
+
+describe('commitMenuEntries', () => {
+  const actions = (log: string[]) => ({
+    push: (sha: string, branch: string, target: string) => log.push(`push ${sha} ${branch} ${target}`),
+    copy: (sha: string) => log.push(`copy ${sha}`)
+  })
+
+  test('the menu is push, a separator, then copy', () => {
+    const entries = commitMenuEntries(SHA, null, { ok: true, ...TARGET }, null, actions([]))
+    assert.deepEqual(entries.map((entry) => entry.kind), ['item', 'separator', 'item'])
+    assert.equal(item(entries[2]).label, 'menu.copySha')
+  })
+
+  test('copy runs with the full sha and stays enabled while a push runs', () => {
+    const log: string[] = []
+    const entries = commitMenuEntries(SHA, { sha: SHA, target: 'origin/main' }, null, null, actions(log))
+    const copy = item(entries[2])
+    assert.equal(copy.disabled, false)
+    copy.run?.()
+    assert.deepEqual(log, [`copy ${SHA}`])
+  })
+
+  test('copy stays enabled while the push target is still being checked or blocked', () => {
+    const blocked: PushTargetsAnswer = { ok: false, reason: 'needs-force' }
+    for (const targets of [null, blocked]) {
+      const entries = commitMenuEntries(SHA, null, targets, null, actions([]))
+      assert.equal(item(entries[2]).disabled, false)
+    }
+  })
+
+  test('push runs only in the ready state, with the branch and target', () => {
+    const log: string[] = []
+    const entries = commitMenuEntries(SHA, null, { ok: true, ...TARGET }, null, actions(log))
+    item(entries[0]).run?.()
+    assert.deepEqual(log, [`push ${SHA} main origin/main`])
+  })
+
+  test('a blocked or checking push item runs nothing', () => {
+    const blocked: PushTargetsAnswer = { ok: false, reason: 'needs-force' }
+    for (const targets of [null, blocked]) {
+      const log: string[] = []
+      const push = item(commitMenuEntries(SHA, null, targets, null, actions(log))[0])
+      assert.equal(push.run, null)
+      assert.deepEqual(log, [])
+    }
+  })
+})
 
 describe('pushMenuState', () => {
   test('before the worker answers, the item is checking', () => {

@@ -118,5 +118,8 @@
   "discard.confirm.untracked": "Delete the untracked file {path}? It is removed from the disk and git cannot restore it.",
   "discard.confirm.rename": "Discard the rename {oldPath} → {path}? The old path is restored and the new path is deleted.",
   "discard.confirm.confirm": "Discard changes",
-  "discard.confirm.cancel": "Cancel"
+  "discard.confirm.cancel": "Cancel",
+  "menu.copySha": "Copy commit SHA",
+  "copy.done": "Copied {sha}",
+  "copy.failed": "Could not copy the commit SHA."
 }

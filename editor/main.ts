@@ -9,7 +9,6 @@ import type {
   DiscardFailure,
   FileDiff,
   GraphWorktree,
-  PushTargetsAnswer,
   StatusFile,
   WorktreeStatus
 } from '../src/protocol.ts'
@@ -27,13 +26,14 @@ import { initI18n, t } from './i18n.ts'
 import { loadSnapshot, revealRef, type Ask, type Snapshot } from './load.ts'
 import { buildRows, esc, laneEmphasis, ownerChain, refreshPlan, shortSha, tickPlan, wipId, wipSelected, worktreeName } from './logic.ts'
 import {
+  commitMenuEntries,
   discardBlockedReason,
   discardBlockedText,
   discardConfirm,
-  pushBlockedText,
   pushFailureText,
-  pushMenuState,
-  type DiscardConfirm
+  type CommitMenuActions,
+  type DiscardConfirm,
+  type MenuEntry
 } from './menu.ts'
 import { renderRefList, type SectionKey } from './ref-list.ts'
 
@@ -65,6 +65,7 @@ const state = {
   error: null as string | null,
   notice: null as string | null,
   actionNotice: null as string | null,
+  copyNotice: null as { kind: 'done' | 'failed'; text: string } | null,
   pushing: null as { sha: string; target: string | null } | null,
   selection: null as Selection | null,
   detail: null as CommitDetail | null,
@@ -82,7 +83,7 @@ let diffToken = 0
 let tickInFlight = false
 let diffScroll = { graph: 0, refs: 0 }
 let paintedDiffKey = ''
-type MenuEntry = { label: string; hint: string | null; disabled: boolean; run: (() => void) | null }
+let copyTimer = 0
 let menuEl: HTMLElement | null = null
 let menuEntries: MenuEntry[] = []
 let menuSeq = 0
@@ -171,6 +172,10 @@ function renderToolbar(): void {
   if (state.pushing) {
     const target = state.pushing.target ?? ''
     bits.push(`<span class="pill">${esc(t('menu.pushing', { sha: shortSha(state.pushing.sha), target }))}</span>`)
+  }
+  if (state.copyNotice) {
+    const danger = state.copyNotice.kind === 'failed' ? ' danger' : ''
+    bits.push(`<span class="pill${danger}" role="status">${esc(state.copyNotice.text)}</span>`)
   }
   if (state.actionNotice) bits.push(`<span class="pill warn" role="status">${esc(state.actionNotice)}</span>`)
   if (state.notice) bits.push(`<span class="pill warn" role="status">${esc(state.notice)}</span>`)
@@ -530,6 +535,12 @@ function paintMenu(entries: MenuEntry[]): void {
   menuEntries = entries
   menuEl.replaceChildren(
     ...entries.map((entry, index) => {
+      if (entry.kind === 'separator') {
+        const line = document.createElement('div')
+        line.className = 'menu-separator'
+        line.setAttribute('role', 'separator')
+        return line
+      }
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'menu-item'
@@ -561,7 +572,7 @@ function showMenu(x: number, y: number, entries: MenuEntry[]): number {
     if (!item || item.hasAttribute('disabled')) return
     const entry = menuEntries[Number(item.dataset.menuIndex)]
     closeMenu()
-    entry?.run?.()
+    if (entry?.kind === 'item') entry.run?.()
   })
   document.body.append(el)
   menuEl = el
@@ -866,6 +877,50 @@ function reportAction(text: string): void {
   notify(text)
 }
 
+function clearCopyNotice(): void {
+  window.clearTimeout(copyTimer)
+  state.copyNotice = null
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.append(area)
+    area.select()
+    let copied = false
+    try {
+      copied = document.execCommand('copy')
+    } catch {
+      copied = false
+    }
+    area.remove()
+    return copied
+  }
+}
+
+async function copyCommitSha(sha: string): Promise<void> {
+  clearCopyNotice()
+  const copied = await copyText(sha)
+  if (!copied) {
+    state.copyNotice = { kind: 'failed', text: t('copy.failed') }
+    renderToolbar()
+    return
+  }
+  state.copyNotice = { kind: 'done', text: t('copy.done', { sha: shortSha(sha) }) }
+  copyTimer = window.setTimeout(() => {
+    state.copyNotice = null
+    renderToolbar()
+  }, 2000)
+  renderToolbar()
+}
+
 function discardFailureText(reason: DiscardFailure, messageText: string | null): string {
   switch (reason) {
     case 'changed':
@@ -881,31 +936,20 @@ function discardFailureText(reason: DiscardFailure, messageText: string | null):
   }
 }
 
-function pushEntries(sha: string, targets: PushTargetsAnswer | null, errorHint: string | null): MenuEntry[] {
-  const pending = pushMenuState(state.pushing, targets)
-  const label = t('menu.push')
-  if (pending.kind === 'pushing') {
-    return [
-      { label, hint: t('menu.pushing', { sha: shortSha(state.pushing?.sha ?? sha), target: pending.target ?? '' }), disabled: true, run: null }
-    ]
-  }
-  if (pending.kind === 'checking') return [{ label, hint: errorHint ?? t('menu.checking'), disabled: true, run: null }]
-  if (pending.kind === 'blocked') return [{ label, hint: pushBlockedText(pending.reason), disabled: true, run: null }]
-  return [
-    { label, hint: t('menu.push.target', { target: pending.target }), disabled: false, run: () => void runPush(sha, pending.branch, pending.target) }
-  ]
-}
-
 async function openCommitMenu(sha: string, x: number, y: number): Promise<void> {
   void selectCommit(sha)
-  const seq = showMenu(x, y, pushEntries(sha, null, null))
+  const actions: CommitMenuActions = {
+    push: (value, branch, target) => void runPush(value, branch, target),
+    copy: (value) => void copyCommitSha(value)
+  }
+  const seq = showMenu(x, y, commitMenuEntries(sha, state.pushing, null, null, actions))
   try {
     const targets = await ask('graph.pushTargets', { workspaceId: state.ownerId, sha })
     if (menuEl === null || menuSeq !== seq) return
-    paintMenu(pushEntries(sha, targets, null))
+    paintMenu(commitMenuEntries(sha, state.pushing, targets, null, actions))
   } catch {
     if (menuEl === null || menuSeq !== seq) return
-    paintMenu(pushEntries(sha, null, t('menu.push.checkFailed')))
+    paintMenu(commitMenuEntries(sha, state.pushing, null, t('menu.push.checkFailed'), actions))
   }
 }
 
@@ -921,14 +965,15 @@ function openDiscardMenu(worktree: string, path: string, x: number, y: number): 
   const label = t('menu.discard')
   const blocked = discardBlockedReason(file.code, file.path)
   if (blocked) {
-    showMenu(x, y, [{ label, hint: discardBlockedText(blocked), disabled: true, run: null }])
+    showMenu(x, y, [{ kind: 'item', label, hint: discardBlockedText(blocked), disabled: true, run: null }])
     return
   }
   selectFile({ kind: 'worktree', path: worktree }, file.path, file.oldPath ?? '')
-  showMenu(x, y, [{ label, hint: null, disabled: false, run: () => askDiscard(worktree, file) }])
+  showMenu(x, y, [{ kind: 'item', label, hint: null, disabled: false, run: () => askDiscard(worktree, file) }])
 }
 
 async function runDiscard(worktree: string, path: string, code: string): Promise<void> {
+  clearCopyNotice()
   try {
     const answer = await ask('graph.discard', { workspaceId: state.ownerId, worktree, path, code })
     if (!answer.discarded) {
@@ -954,6 +999,7 @@ async function runPush(sha: string, branch: string, target: string): Promise<voi
   if (state.pushing) return
   state.pushing = { sha, target }
   state.actionNotice = null
+  clearCopyNotice()
   renderToolbar()
   try {
     const answer = await ask('graph.push', { workspaceId: state.ownerId, sha, branch })

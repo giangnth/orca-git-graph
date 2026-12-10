@@ -118,5 +118,8 @@
   "discard.confirm.untracked": "Xoá file chưa theo dõi {path}? File bị xoá khỏi đĩa và git không khôi phục được.",
   "discard.confirm.rename": "Bỏ việc đổi tên {oldPath} → {path}? Đường dẫn cũ được khôi phục và đường dẫn mới bị xoá.",
   "discard.confirm.confirm": "Bỏ thay đổi",
-  "discard.confirm.cancel": "Huỷ"
+  "discard.confirm.cancel": "Huỷ",
+  "menu.copySha": "Sao chép SHA commit",
+  "copy.done": "Đã sao chép {sha}",
+  "copy.failed": "Không sao chép được SHA commit."
 }

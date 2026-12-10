@@ -86,6 +86,7 @@ button { font: inherit; color: inherit; }
   overflow: hidden; text-overflow: ellipsis;
 }
 .pill.warn { border-color: var(--warn); color: var(--warn); }
+.pill.danger { border-color: var(--orca-destructive); color: var(--orca-destructive); }
 .btn {
   border: 1px solid var(--orca-input); background: var(--orca-secondary); color: var(--orca-secondary-foreground);
   border-radius: var(--orca-radius); padding: 3px 12px; cursor: pointer;
@@ -414,6 +415,7 @@ svg.lanes { display: block; overflow: hidden; }
 .menu-item:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: -2px; }
 .menu-hint { font-size: 11px; color: var(--orca-muted-foreground); }
 .menu-item:hover:not(:disabled) .menu-hint { color: inherit; }
+.menu-separator { height: 1px; margin: 4px 2px; background: var(--orca-border); }
 .dialog-backdrop {
   position: fixed;
   inset: 0;
